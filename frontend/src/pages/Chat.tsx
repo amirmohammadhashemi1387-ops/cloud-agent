@@ -251,7 +251,7 @@ export default function Chat() {
           )}
           <form
             className={`composer glass ${composerExpanded ? "composer-expanded" : "composer-mini"}`}
-            onFocusCapture={(e) => { if (e.target === input.current) setComposerExpanded(true); }}
+            onFocusCapture={(e) => { if ((e.target as HTMLElement).id === "chat-input") setComposerExpanded(true); }}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             style={{ borderRadius: "var(--radius-lg)" }}
           >
