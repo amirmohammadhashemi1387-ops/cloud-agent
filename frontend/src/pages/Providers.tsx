@@ -79,11 +79,9 @@ export default function Providers() {
 
   const testing = !!slot.progress;
   const results = slot.results;
-  const okCount = slot.models.filter((m) => results[m]?.state === "ok").length;
-  const testedCount = slot.models.filter((m) => results[m] && results[m].state !== "testing").length;
-
   const chatModels = useMemo(() => slot.models.filter(isChatCompatibleModel), [slot.models]);
-  const specializedCount = slot.models.length - chatModels.length;
+  const okCount = chatModels.filter((m) => results[m]?.state === "ok").length;
+  const testedCount = chatModels.filter((m) => results[m] && results[m].state !== "testing").length;
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return q ? chatModels.filter((m) => m.toLowerCase().includes(q)) : chatModels;
@@ -108,7 +106,7 @@ export default function Providers() {
 
   const useManual = (andTest: boolean) => {
     const model = manual.trim();
-    if (!model) { setManualError(t("prov.err.model")); return; }
+    if (!model || !isChatCompatibleModel(model)) { setManualError(t("prov.err.model")); return; }
     setManualError(null);
     s.setActive(pid, model);
     if (andTest) void s.testModels(pid, [model]);
@@ -136,7 +134,7 @@ export default function Providers() {
                 <span className="min-w-0 flex-1 text-start">
                   <span className="block truncate text-[14px] font-semibold">{providerLabel(pid, t)}</span>
                   <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
-                    {slot.apiKey.trim() ? (healthyCount(pid) ? t("prov.summary", { ok: n(healthyCount(pid)), total: n(slot.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
+                    {slot.apiKey.trim() ? (healthyCount(pid) ? t("prov.summary", { ok: n(healthyCount(pid)), total: n(chatModels.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
                   </span>
                 </span>
                 <span className="dot" data-tone={healthyCount(pid) ? "ok" : undefined} style={slot.apiKey.trim() && !healthyCount(pid) ? { background: "var(--warn)" } : undefined} />
@@ -302,13 +300,13 @@ export default function Providers() {
                       <Icon name="stop" size={14} fill="currentColor" /> {t("common.stop")}
                     </button>
                   ) : (
-                    <button type="button" className="btn" onClick={() => void s.testModels(pid, chatModels)} disabled={!slot.models.length || slot.loading}>
+                    <button type="button" className="btn" onClick={() => void s.testModels(pid, chatModels)} disabled={!chatModels.length || slot.loading}>
                       <Icon name="bolt" size={16} /> {t("prov.testAll")}
                     </button>
                   )}
                   <span role="status" aria-live="polite" className="hint">
-                    {!slot.loading && !loadErr && slot.loadedAt && slot.models.length > 0 && t("prov.loaded", { n: n(slot.models.length) })}
-                    {!slot.loading && !loadErr && slot.loadedAt && slot.models.length === 0 && t("prov.noModels")}
+                    {!slot.loading && !loadErr && slot.loadedAt && chatModels.length > 0 && t("prov.loaded", { n: n(slot.models.length) })}
+                    {!slot.loading && !loadErr && slot.loadedAt && chatModels.length === 0 && t("prov.noModels")}
                   </span>
                 </div>
                 <FieldError id={`${uid}-ae`}>{actionErr && describeError(actionErr, t)}</FieldError>
@@ -342,14 +340,14 @@ export default function Providers() {
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 pb-3 sm:px-5">
                 <div className="flex items-center gap-3">
                   <h2 id={`${uid}-mh`} className="text-[15px] font-semibold">{t("prov.models")}</h2>
-                  {specializedCount > 0 && <span className="hint">{specializedCount} specialized model(s) hidden from chat tests</span>}\n                  {specializedCount > 0 && <span className="hint">{specializedCount} specialized model(s) hidden from chat tests</span>}
+
                   {testedCount > 0 && !testing && (
                     <span className="chip" data-tone={okCount ? "ok" : "bad"} role="status">
                       {t("prov.summary", { ok: n(okCount), total: n(slot.models.length) })}
                     </span>
                   )}
                 </div>
-                {slot.models.length > 8 && (
+                {chatModels.length > 8 && (
                   <div className="relative w-full sm:w-64">
                     <label className="sr-only" htmlFor={filterId}>{t("prov.filter")}</label>
                     <Icon name="search" size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2" style={{ color: "var(--fg-subtle)" }} />
