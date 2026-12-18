@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="midnight" data-scheme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0e1a" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Cloud Agent</title>
+    <script>
+      // Apply saved appearance before first paint (no flash, no secrets involved).
+      (function () {
+        try {
+          var d = document.documentElement;
+          var lang = localStorage.getItem("ca.lang");
+          var theme = localStorage.getItem("ca.theme");
+          var rtl = { fa: 1, ar: 1 };
+          var scheme = { midnight: "dark", aurora: "dark", graphite: "dark", "dark-minimal": "dark", ocean: "light", emerald: "light", "light-minimal": "light", lavender: "light" };
+          if (lang) { d.lang = lang; d.dir = rtl[lang] ? "rtl" : "ltr"; }
+          if (theme && scheme[theme]) { d.dataset.theme = theme; d.dataset.scheme = scheme[theme]; }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Cloud Agent needs JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+name: Integrate redesigned frontend from Test
+
+# Build the public Test repository and sync its source and single-file output.
+on:
+  push:
+    branches: [integrate/test-frontend]
+    paths:
+      - ".github/workflows/sync-test-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: integrate-test-frontend
+  cancel-in-progress: false
+
+jobs:
+  build-and-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Cloud Agent
+        uses: actions/checkout@v4
+        with:
+          ref: integrate/test-frontend
+          path: cloud-agent
+          persist-credentials: true
+
+      - name: Checkout redesigned frontend source
+        uses: actions/checkout@v4
+        with:
+          repository: amirmohammadhashemi1387-ops/Test
+          ref: main
+          path: frontend-source
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-source/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend-source
+        run: npm ci
+
+      - name: Type-check and build frontend
+        working-directory: frontend-source
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Copy source and single-file build into Cloud Agent
+        run: |
+          mkdir -p cloud-agent/frontend
+          cp -R frontend-source/src cloud-agent/frontend/src
+          cp frontend-source/package.json frontend-source/package-lock.json frontend-source/index.html frontend-source/vite.config.ts frontend-source/tsconfig.json cloud-agent/frontend/
+          test -s frontend-source/dist/index.html
+          cp frontend-source/dist/index.html cloud-agent/web/index.html
+
+      - name: Commit integrated frontend
+        working-directory: cloud-agent
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend web/index.html
+          if git diff --cached --quiet; then
+            echo "No frontend changes to commit."
+          else
+            git commit -m "Integrate redesigned frontend from Test"
+            git fetch origin integrate/test-frontend
+            git rebase origin/integrate/test-frontend
+            git push origin HEAD:integrate/test-frontend
+          fi

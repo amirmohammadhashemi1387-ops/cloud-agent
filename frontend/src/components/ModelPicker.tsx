@@ -1,0 +1,105 @@
+import { useMemo } from "react";
+import { useI18n } from "@/i18n";
+import { providerLabel } from "@/lib/label";
+import { hrefFor } from "@/lib/route";
+import { useSession } from "@/store/session";
+import { Icon } from "./Icon";
+import { Popover } from "./Popover";
+
+/** Chat model selector: tested-healthy models first, plus the manually chosen one if it hasn't been tested. */
+export function ModelPicker() {
+  const { t } = useI18n();
+  const { state, healthyModels, setActive } = useSession();
+  const active = state.active;
+
+  const activeIsHealthy = !!active && healthyModels.some((m) => m.providerId === active.providerId && m.model === active.model);
+  const keyMissing = (id: string) => {
+    const provider = state.providers[id as keyof typeof state.providers];
+    return !provider?.apiKey.trim();
+  };
+
+  const label = useMemo(
+    () => (active ? active.model : t("chat.modelNone")),
+    [active, t],
+  );
+
+  return (
+    <Popover
+      placement="top"
+      align="start"
+      triggerLabel={`${t("chat.model")}: ${active ? `${providerLabel(active.providerId, t)} ${active.model}` : t("chat.modelNone")}`}
+      triggerClassName="btn btn-sm min-w-0 max-w-[62vw] sm:max-w-[320px]"
+      panelClassName="w-[min(92vw,360px)]"
+      trigger={
+        <>
+          <span className="dot" data-tone={activeIsHealthy ? "ok" : undefined} />
+          <span className="mono ltr-text truncate">{label}</span>
+          <Icon name="chevronDown" size={15} />
+        </>
+      }
+    >
+      {({ close }) => (
+        <div>
+          <div className="scroll-y max-h-72 p-1.5">
+            {healthyModels.length > 0 && (
+              <>
+                <div className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-semibold uppercase tracking-wide" style={{ color: "var(--fg-subtle)" }}>
+                  {t("chat.healthy")}
+                </div>
+                {healthyModels.map((m) => {
+                  const selected = active?.providerId === m.providerId && active.model === m.model;
+                  return (
+                    <button
+                      key={`${m.providerId}::${m.model}`}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      className="menu-item"
+                      onClick={() => { setActive(m.providerId, m.model); close(); }}
+                    >
+                      <span className="dot" data-tone="ok" />
+                      <span className="min-w-0 flex-1">
+                        <span className="mono ltr-text block truncate">{m.model}</span>
+                        <span className="block text-[12px]" style={{ color: "var(--fg-subtle)" }}>
+                          {providerLabel(m.providerId, t)}{keyMissing(m.providerId) ? ` · ${t("chat.keyMissing")}` : ""}
+                        </span>
+                      </span>
+                      {selected && <Icon name="check" size={16} style={{ color: "var(--accent-text)" }} />}
+                    </button>
+                  );
+                })}
+              </>
+            )}
+            {active && !activeIsHealthy && (
+              <>
+                <div className="px-2.5 pb-1 pt-2 text-[11.5px] font-semibold uppercase tracking-wide" style={{ color: "var(--fg-subtle)" }}>
+                  {t("chat.untested")}
+                </div>
+                <button type="button" role="menuitemradio" aria-checked className="menu-item" onClick={close}>
+                  <span className="dot" />
+                  <span className="min-w-0 flex-1">
+                    <span className="mono ltr-text block truncate">{active.model}</span>
+                    <span className="block text-[12px]" style={{ color: "var(--fg-subtle)" }}>
+                      {providerLabel(active.providerId, t)}{keyMissing(active.providerId) ? ` · ${t("chat.keyMissing")}` : ""}
+                    </span>
+                  </span>
+                  <Icon name="check" size={16} style={{ color: "var(--accent-text)" }} />
+                </button>
+              </>
+            )}
+            {!active && healthyModels.length === 0 && (
+              <p className="px-3 py-4 text-[13px]" style={{ color: "var(--fg-muted)" }}>{t("chat.noModel")}</p>
+            )}
+          </div>
+          <div className="hairline-top p-1.5">
+            <a role="menuitem" href={hrefFor("providers")} className="menu-item no-underline" onClick={close} style={{ color: "var(--fg)" }}>
+              <Icon name="plug" size={16} />
+              <span className="flex-1">{t("chat.manage")}</span>
+              <Icon name="chevronRight" size={15} directional />
+            </a>
+          </div>
+        </div>
+      )}
+    </Popover>
+  );
+}
