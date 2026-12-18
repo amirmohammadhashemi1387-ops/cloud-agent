@@ -148,7 +148,7 @@ export default function Providers() {
                         <span className="min-w-0 flex-1 text-start">
                           <span className="block truncate text-[13px] font-semibold">{providerLabel(p.id, t)}</span>
                           <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
-                            {sl.apiKey.trim() ? (healthy ? `${n(healthy)} ready` : "Key saved") : "Not connected"}
+                            {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
                           </span>
                         </span>
                         <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
