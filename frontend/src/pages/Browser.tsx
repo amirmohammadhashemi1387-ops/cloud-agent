@@ -50,7 +50,7 @@ export default function Browser() {
     setRunning(true);
     setOutcome(null);
     try {
-      const data = await runBrowserTask(creds, task.trim(), trimmedUrl || null, { signal: c.signal });
+      const data = await runBrowserTask(creds, task.trim(), trimmedUrl || null, "normal", { signal: c.signal });
       setOutcome({ ok: true, data });
     } catch (err) {
       if (!(err instanceof ApiError && err.kind === "aborted")) setOutcome({ ok: false, error: err });
