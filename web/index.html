@@ -108,6 +108,9 @@
           </div>
 
           <form id="chatForm" class="composer">
+            <select id="chatModelSelect" class="chat-model-select" aria-label="انتخاب مدل سالم">
+              <option value="">مدل‌های سالم</option>
+            </select>
             <textarea id="chatInput" rows="1" placeholder="پیامت رو بنویس..." maxlength="12000"></textarea>
             <button id="chatSend" class="send-button" type="submit" aria-label="ارسال پیام">↑</button>
           </form>
@@ -144,18 +147,15 @@
             <div>
               <div class="eyebrow">بررسی هوشمند سرویس‌ها</div>
               <h2>آزمایشگاه یکپارچه مدل‌ها</h2>
-              <p>ارائه‌دهنده را انتخاب کن؛ سایت فهرست مدل‌های همان سرویس را می‌گیرد و سپس سلامت هر مدل را جداگانه بررسی می‌کند.</p>
+              
             </div>
             <span class="capability-pill">بررسی واقعی پاسخ</span>
           </div>
 
-          <div class="lab-security-note">
-            <strong>امنیت و هزینه</strong>
-            <p>کلید فقط به ارائه‌دهنده انتخاب‌شده ارسال می‌شود. بررسی سلامت، برای هر مدل یک درخواست کوتاه واقعی می‌فرستد و ممکن است طبق تعرفه سرویس هزینه یا محدودیت درخواست داشته باشد. برای هر ارائه‌دهنده از کلید مخصوص خودش استفاده کن.</p>
-          </div>
+          <p class="lab-compact-note">هر آزمایش فقط یک پاسخ کوتاه درخواست می‌کند.</p>
 
           <div class="lab-control-panel">
-            <label for="labProvider">۱. انتخاب ارائه‌دهنده</label>
+            <label for="labProvider">ارائه‌دهنده</label>
             <select id="labProvider">
               <option value="openai">OpenAI</option>
               <option value="openrouter">OpenRouter</option>
@@ -168,23 +168,23 @@
               <option value="custom">سرویس سفارشی سازگار با OpenAI</option>
             </select>
 
-            <label for="labBaseUrl">۲. نشانی سرویس (Base URL)</label>
+            <label for="labBaseUrl">Base URL</label>
             <input id="labBaseUrl" type="url" dir="ltr" autocomplete="off" />
 
-            <label for="labApiKey">۳. API Key مخصوص همین ارائه‌دهنده</label>
+            <label for="labApiKey">API Key</label>
             <input id="labApiKey" type="password" dir="ltr" autocomplete="off" placeholder="کلید API را وارد کن" />
 
             <div class="lab-action-row">
               <button id="labLoadModels" class="secondary-button" type="button">دریافت همه مدل‌ها</button>
-              <button id="labTestAll" class="primary-button" type="button" disabled>بررسی سلامت همه مدل‌ها</button>
+              <button id="labTestAll" class="primary-button" type="button" disabled>آزمایش همه</button>
             </div>
-            <p id="labStatus" class="field-hint" aria-live="polite">ابتدا ارائه‌دهنده و کلید همان سرویس را انتخاب کن.</p>
+            <p id="labStatus" class="field-hint" aria-live="polite"></p>
 
-            <label for="labModelSelect">۴. فهرست مدل‌ها</label>
+            <label for="labModelSelect">مدل‌ها</label>
             <select id="labModelSelect" disabled>
               <option value="">هنوز مدلی دریافت نشده است</option>
             </select>
-            <button id="labTestSelected" class="secondary-button lab-selected-button" type="button" disabled>فقط همین مدل را آزمایش کن</button>
+            <button id="labTestSelected" class="secondary-button lab-selected-button" type="button" disabled>آزمایش مدل انتخابی</button>
           </div>
 
           <div id="labSummary" class="lab-summary" hidden aria-live="polite"></div>
