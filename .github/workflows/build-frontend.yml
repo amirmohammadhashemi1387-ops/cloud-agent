@@ -55,3 +55,9 @@ jobs:
             git commit -m "Build Cloud Agent frontend"
             git push origin HEAD:main
           fi
+
+      - name: Deploy Worker and static frontend
+        run: npx --yes wrangler@4 deploy --config wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
