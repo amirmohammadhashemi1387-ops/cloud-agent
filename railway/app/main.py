@@ -244,11 +244,13 @@ async def chat(
         if isinstance(answer_content, list):
             chunks: list[str] = []
             for part in answer_content:
+                if hasattr(part, "model_dump"):
+                    part = part.model_dump()
                 if isinstance(part, dict) and part.get("type") == "text":
                     chunks.append(str(part.get("text", "")))
                 elif isinstance(part, dict) and part.get("type") == "image_url":
                     image_url = (part.get("image_url") or {}).get("url", "")
-                    if isinstance(image_url, str) and image_url.startswith(("https://", "http://")):
+                    if isinstance(image_url, str) and image_url.startswith(("https://", "http://", "data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,", "data:image/gif;base64,")):
                         chunks.append(f"![Generated image]({image_url})")
             answer = "\n\n".join(chunk for chunk in chunks if chunk)
         else:
