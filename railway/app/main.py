@@ -803,7 +803,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 browser_stage = "browser_screenshot"
                 screenshot = await page.screenshot(type="jpeg", quality=65, full_page=False)
                 screenshot_b64 = base64.b64encode(screenshot).decode("ascii")
-                final_text = (final_text.rstrip() + "\\n\\n![تصویر صفحه] (data:image/jpeg;base64," + screenshot_b64 + ")").replace("![تصویر صفحه] (", "![تصویر صفحه](")
+                final_text = final_text.rstrip() + "\n\n![تصویر صفحه](data:image/jpeg;base64," + screenshot_b64 + ")"
             return {
                 "reply": final_text,
                 "current_url": page.url,
