@@ -288,7 +288,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const creds = resolveCreds(active);
       let reply: string;
       if (browserMode) {
-        const result = await runBrowserTask(creds, text, null, { signal: ctrl.signal });
+        const result = await runBrowserTask(creds, text, null, thinkingLevel, { signal: ctrl.signal });
         reply = [result.reply || "وظیفه مرورگر پاسخی برنگرداند.", result.current_url ? `\n\nآدرس فعلی: ${result.current_url}` : "", result.actions?.length ? `\n\nمراحل:\n${result.actions.map((a) => `- ${a}`).join("\n")}` : "", result.note ? `\n\n${result.note}` : ""].join("");
       } else {
         reply = await sendChat(creds, text, historyFrom(priorMessages), files, thinkingLevel, { signal: ctrl.signal });
