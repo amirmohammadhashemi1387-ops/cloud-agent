@@ -214,6 +214,11 @@ export interface SystemLogEntry {
   status: number;
   duration_ms: number;
   code: string;
+  request_id?: string;
+  stage?: string;
+  error_type?: string;
+  provider?: string;
+  model?: string;
 }
 
 export async function fetchSystemLogs(signal?: AbortSignal): Promise<SystemLogEntry[]> {
