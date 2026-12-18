@@ -374,7 +374,7 @@ export default function Providers() {
                   <Lottie kind="spinner" size={40} />
                   <span>{t("common.loading")}</span>
                 </div>
-              ) : slot.models.length === 0 ? (
+              ) : chatModels.length === 0 ? (
                 <div className="flex flex-col items-center px-4 py-10 text-center">
                   <Lottie kind="empty" size={64} tone="muted" />
                   <p className="mt-2 text-[15px] font-semibold">{t("prov.emptyTitle")}</p>
