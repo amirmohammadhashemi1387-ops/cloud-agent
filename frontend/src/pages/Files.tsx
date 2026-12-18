@@ -24,7 +24,6 @@ function download(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-const extOf = (name: string) => (name.lastIndexOf(".") >= 0 ? name.slice(name.lastIndexOf(".")).toLowerCase() : "");
 
 export default function Files() {
   const { t, n } = useI18n();
