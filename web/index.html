@@ -82,6 +82,7 @@
           <button class="tab active" data-tab="chat" type="button"><span>✧</span> گفتگو</button>
           <button class="tab" data-tab="browser" type="button"><span>◎</span> مرورگر Agent</button>
           <button class="tab" data-tab="files" type="button"><span>↥</span> ویرایش فایل</button>
+          <button class="tab" data-tab="lab" type="button"><span>⌁</span> آزمایشگاه اتصال</button>
         </nav>
 
         <section class="tab-panel active" id="chatPanel">
@@ -136,6 +137,87 @@
             <p>این نسخه رمز عبور، کد ورود و اطلاعات پرداخت وارد نمی‌کند و عملیات نهایی مثل خرید، پرداخت، حذف، ارسال یا انتشار را انجام نمی‌دهد. مرورگر بعد از پایان درخواست بسته می‌شود و ورود به حساب‌ها در این نسخه پشتیبانی نمی‌شود.</p>
           </div>
           <div id="browserResult" class="result-card" hidden></div>
+        </section>
+
+        <section class="tab-panel" id="labPanel" hidden>
+          <div class="workspace-heading">
+            <div>
+              <div class="eyebrow">بررسی سرویس‌ها</div>
+              <h2>آزمایشگاه اتصال</h2>
+              <p>هر کلید فقط به سرویس متناظر خودش ارسال می‌شود. برای آزمایش همه ارائه‌دهنده‌ها، کلید جداگانه هر سرویس را وارد کن.</p>
+            </div>
+            <span class="capability-pill">تست واقعی چت</span>
+          </div>
+          <div class="lab-security-note">
+            <strong>نکته امنیتی</strong>
+            <p>یک API Key را به همه سرویس‌ها نمی‌فرستیم؛ این کار می‌تواند کلیدت را در اختیار سرویس‌های نامرتبط قرار دهد. کلیدها در این صفحه ذخیره نمی‌شوند و فقط هنگام آزمایش همان سرویس ارسال می‌شوند.</p>
+          </div>
+          <div class="provider-test-grid">
+            <article class="provider-test-card" data-provider-card="openai">
+              <div class="provider-test-head"><strong>OpenAI</strong><span id="testStatus-openai" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-openai">API Key مخصوص OpenAI</label>
+              <input id="testKey-openai" type="password" dir="ltr" autocomplete="off" placeholder="کلید OpenAI" />
+              <label for="testModel-openai">مدل آزمایشی</label>
+              <input id="testModel-openai" type="text" dir="ltr" value="gpt-4o-mini" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="openai" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="openrouter">
+              <div class="provider-test-head"><strong>OpenRouter</strong><span id="testStatus-openrouter" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-openrouter">API Key مخصوص OpenRouter</label>
+              <input id="testKey-openrouter" type="password" dir="ltr" autocomplete="off" placeholder="کلید OpenRouter" />
+              <label for="testModel-openrouter">مدل آزمایشی</label>
+              <input id="testModel-openrouter" type="text" dir="ltr" value="openai/gpt-4o-mini" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="openrouter" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="groq">
+              <div class="provider-test-head"><strong>Groq</strong><span id="testStatus-groq" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-groq">API Key مخصوص Groq</label>
+              <input id="testKey-groq" type="password" dir="ltr" autocomplete="off" placeholder="کلید Groq" />
+              <label for="testModel-groq">مدل آزمایشی</label>
+              <input id="testModel-groq" type="text" dir="ltr" value="llama-3.3-70b-versatile" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="groq" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="together">
+              <div class="provider-test-head"><strong>Together AI</strong><span id="testStatus-together" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-together">API Key مخصوص Together AI</label>
+              <input id="testKey-together" type="password" dir="ltr" autocomplete="off" placeholder="کلید Together AI" />
+              <label for="testModel-together">مدل آزمایشی</label>
+              <input id="testModel-together" type="text" dir="ltr" value="meta-llama/Llama-3.3-70B-Instruct-Turbo" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="together" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="deepseek">
+              <div class="provider-test-head"><strong>DeepSeek</strong><span id="testStatus-deepseek" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-deepseek">API Key مخصوص DeepSeek</label>
+              <input id="testKey-deepseek" type="password" dir="ltr" autocomplete="off" placeholder="کلید DeepSeek" />
+              <label for="testModel-deepseek">مدل آزمایشی</label>
+              <input id="testModel-deepseek" type="text" dir="ltr" value="deepseek-chat" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="deepseek" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="mistral">
+              <div class="provider-test-head"><strong>Mistral</strong><span id="testStatus-mistral" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-mistral">API Key مخصوص Mistral</label>
+              <input id="testKey-mistral" type="password" dir="ltr" autocomplete="off" placeholder="کلید Mistral" />
+              <label for="testModel-mistral">مدل آزمایشی</label>
+              <input id="testModel-mistral" type="text" dir="ltr" value="mistral-small-latest" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="mistral" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="cerebras">
+              <div class="provider-test-head"><strong>Cerebras</strong><span id="testStatus-cerebras" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-cerebras">API Key مخصوص Cerebras</label>
+              <input id="testKey-cerebras" type="password" dir="ltr" autocomplete="off" placeholder="کلید Cerebras" />
+              <label for="testModel-cerebras">مدل آزمایشی</label>
+              <input id="testModel-cerebras" type="text" dir="ltr" value="llama-3.3-70b" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="cerebras" type="button">آزمایش اتصال</button>
+            </article>
+            <article class="provider-test-card" data-provider-card="gemini">
+              <div class="provider-test-head"><strong>Google Gemini</strong><span id="testStatus-gemini" class="provider-test-status">آزمایش نشده</span></div>
+              <label for="testKey-gemini">API Key مخصوص Google Gemini</label>
+              <input id="testKey-gemini" type="password" dir="ltr" autocomplete="off" placeholder="کلید Google Gemini" />
+              <label for="testModel-gemini">مدل آزمایشی</label>
+              <input id="testModel-gemini" type="text" dir="ltr" value="gemini-2.5-flash" autocomplete="off" />
+              <button class="secondary-button provider-test-button" data-provider-test="gemini" type="button">آزمایش اتصال</button>
+            </article>
+          </div>
         </section>
 
         <section class="tab-panel" id="filesPanel" hidden>
