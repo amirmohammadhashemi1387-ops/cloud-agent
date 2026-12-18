@@ -287,7 +287,7 @@ export default function Chat() {
                     ))}
                   </div>
                 )}
-                <input ref={fileInput}  type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
+                <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
                 <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
                 <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
               </div>
