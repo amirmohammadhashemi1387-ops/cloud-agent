@@ -178,3 +178,51 @@ input:hover, select:hover, textarea:hover { border-color: #526785; }
 }
 .provider-tools { display: grid; gap: 5px; }
 #providerDetectStatus { margin-top: 5px; }
+
+
+/* Provider connection laboratory */
+.provider-test-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.provider-test-card {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #2e405a;
+  border-radius: 14px;
+  background: #0e1929;
+}
+.provider-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.provider-test-head strong { font-size: 13px; }
+.provider-test-status {
+  color: #8fa2bb;
+  font-size: 10px;
+  text-align: left;
+}
+.provider-test-status[data-state="success"] { color: var(--good); }
+.provider-test-status[data-state="error"] { color: var(--danger); }
+.provider-test-status[data-state="pending"] { color: #d7c58c; }
+.provider-test-card label { margin-top: 10px; }
+.provider-test-card input { min-height: 39px; font-size: 11px; }
+.provider-test-button { width: 100%; margin-top: 12px; }
+.lab-security-note {
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border: 1px solid #65553b;
+  border-radius: 12px;
+  background: #4a3b1b22;
+}
+.lab-security-note strong { color: #e6c88c; font-size: 11px; }
+.lab-security-note p { color: #b5a98f; font-size: 10px; line-height: 1.9; margin: 5px 0 0; }
+@media (max-width: 700px) {
+  .provider-test-grid { grid-template-columns: 1fr; }
+  .tabs { overflow-x: auto; }
+  .tab { white-space: nowrap; flex: 0 0 auto; }
+}
