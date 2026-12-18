@@ -758,6 +758,10 @@ select.input option { background: var(--surface); color: var(--fg); }
 
 
 /* Mobile provider selector: compact trigger + themed, accessible popover. */
+.provider-select-wrap {
+  position: relative;
+  z-index: 90;
+}
 .provider-select-mobile {
   position: relative;
   z-index: 100;
