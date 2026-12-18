@@ -702,7 +702,8 @@ select.input option { background: var(--surface); color: var(--fg); }
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   background: linear-gradient(110deg, var(--accent-soft), color-mix(in srgb, var(--surface) 70%, var(--accent-soft)));
   color: var(--fg);
-  box-shadow: inset 3px 0 0 var(--accent), 0 3px 12px color-mix(in srgb, var(--fg) 5%, transparent);
+  border-inline-start: 3px solid var(--accent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--fg) 5%, transparent);
 }
 .provider-mark {
   display: inline-flex;
@@ -723,4 +724,11 @@ select.input option { background: var(--surface); color: var(--fg); }
   .thinking-control { min-height: 32px; }
   .thinking-option { min-height: 25px; padding-inline: 7px; }
   .thinking-label { padding-inline: 5px; }
+}
+
+.provider-switcher-chip:focus-visible,
+.provider-switcher-item:focus-visible,
+.thinking-option:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
