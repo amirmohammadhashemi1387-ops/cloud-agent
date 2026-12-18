@@ -580,6 +580,14 @@ BROWSER_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "browser_find_images",
+            "description": "Find actual photos on the current page, especially image-search results. Use this when the user asks for a photo or image. Return image URLs and captions, not a screenshot of the search-results page.",
+            "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 8}}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "browser_click",
             "description": "Click a visible link or non-sensitive page control using a CSS selector. Payment, delete, submit, send, publish and similar actions are blocked. Never click a final/irreversible action.",
             "parameters": {"type": "object", "properties": {"selector": {"type": "string"}}, "required": ["selector"]},
@@ -620,6 +628,32 @@ async def execute_browser_tool(name: str, args: dict[str, Any], page: Page, acti
         text = await page.locator("body").inner_text(timeout=10_000)
         text = text[:MAX_PAGE_TEXT]
         return f"عنوان: {title}\nURL: {page.url}\nمتن صفحه:\n{text}"
+
+    if name == "browser_find_images":
+        limit = max(1, min(int(args.get("limit", 6)), 8))
+        candidates = await page.locator("img").evaluate_all("""els => els.map(img => ({
+            src: img.currentSrc || img.src || img.getAttribute('data-src') || '',
+            alt: img.alt || '',
+            width: img.naturalWidth || img.width || 0,
+            height: img.naturalHeight || img.height || 0
+        }))""")
+        found: list[str] = []
+        seen: set[str] = set()
+        for item in candidates:
+            src = str(item.get("src", "")).strip()
+            if not src.startswith(("https://", "http://")):
+                continue
+            if int(item.get("width", 0) or 0) < 160 or int(item.get("height", 0) or 0) < 120 or src in seen:
+                continue
+            seen.add(src)
+            caption = re.sub(r"\s+", " ", str(item.get("alt", ""))).strip()[:140] or "تصویر"
+            found.append(f"![{caption}]({src})")
+            if len(found) >= limit:
+                break
+        if not found:
+            return "تصویر قابل‌استفاده‌ای در صفحه پیدا نشد."
+        action_log.append(f"{len(found)} تصویر از صفحه استخراج شد.")
+        return "تصاویر پیدا‌شده:\n" + "\n".join(found)
 
     if name == "browser_click":
         selector = str(args.get("selector", ""))[:300]
@@ -796,14 +830,39 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 final_text = "به سقف تعداد مراحل نسخه اولیه رسیدیم. بخشی از کار ممکن است انجام شده باشد؛ وضعیت را بررسی کن."
 
             browser_stage = "browser_result_metadata"
-            # When the user explicitly asks for an image/screenshot, return an actual
-            # browser capture as Markdown data URI so the chat renderer displays it.
-            image_requested = bool(re.search(r"(عکس|تصویر|اسکرین.?شات|screenshot|screen shot|send (?:me )?(?:the )?image|show (?:me )?(?:the )?image)", body.task, re.IGNORECASE))
-            if image_requested and page.url != "about:blank":
+            # Return actual image results for photo requests; reserve screenshots for explicit screenshot requests.
+            image_requested = bool(re.search(r"(عکس|تصویر|عکسی|photo|picture|image|screenshot|screen shot)", body.task, re.IGNORECASE))
+            screenshot_requested = bool(re.search(r"(اسکرین.?شات|screenshot|screen shot)", body.task, re.IGNORECASE))
+            if image_requested and not screenshot_requested and page.url != "about:blank":
+                browser_stage = "browser_image_extraction"
+                image_items = await page.locator("img").evaluate_all("""els => els.map(img => ({
+                    src: img.currentSrc || img.src || img.getAttribute('data-src') || '',
+                    alt: img.alt || '',
+                    width: img.naturalWidth || img.width || 0,
+                    height: img.naturalHeight || img.height || 0
+                }))""")
+                image_lines: list[str] = []
+                seen_image_urls: set[str] = set()
+                for item in image_items:
+                    image_url = str(item.get("src", "")).strip()
+                    if not image_url.startswith(("https://", "http://")):
+                        continue
+                    if int(item.get("width", 0) or 0) < 160 or int(item.get("height", 0) or 0) < 120 or image_url in seen_image_urls:
+                        continue
+                    seen_image_urls.add(image_url)
+                    caption = re.sub(r"\s+", " ", str(item.get("alt", ""))).strip()[:120] or "تصویر"
+                    image_lines.append(f"![{caption}]({image_url})")
+                    if len(image_lines) >= 6:
+                        break
+                if image_lines:
+                    final_text = final_text.rstrip() + "\n\n" + "\n\n".join(image_lines)
+                else:
+                    final_text = final_text.rstrip() + "\n\nتصویر مستقیمی در این صفحه پیدا نشد."
+            elif screenshot_requested and page.url != "about:blank":
                 browser_stage = "browser_screenshot"
                 screenshot = await page.screenshot(type="jpeg", quality=65, full_page=False)
                 screenshot_b64 = base64.b64encode(screenshot).decode("ascii")
-                final_text = final_text.rstrip() + "\n\n![تصویر صفحه](data:image/jpeg;base64," + screenshot_b64 + ")"
+                final_text = final_text.rstrip() + "\n\n![اسکرین‌شات صفحه](data:image/jpeg;base64," + screenshot_b64 + ")"
             return {
                 "reply": final_text,
                 "current_url": page.url,
