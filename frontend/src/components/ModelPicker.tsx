@@ -89,7 +89,7 @@ export function ModelPicker() {
                 </button>
               </>
             )}
-            {!active && healthyModels.length === 0 && (
+            {!activeChatModel && healthyModels.length === 0 && (
               <p className="px-3 py-4 text-[13px]" style={{ color: "var(--fg-muted)" }}>{t("chat.noModel")}</p>
             )}
           </div>
