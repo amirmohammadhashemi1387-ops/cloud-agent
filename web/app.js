@@ -4,7 +4,13 @@ const state = { history: [], busy: false };
 const providerDefaults = {
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
   openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
-  custom: { baseUrl: "https://your-provider.example/v1", model: "your-model-name" },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
+  together: { baseUrl: "https://api.together.xyz/v1", model: "meta-llama/Llama-3.3-70B-Instruct-Turbo" },
+  deepseek: { baseUrl: "https://api.deepseek.com", model: "deepseek-chat" },
+  mistral: { baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
+  cerebras: { baseUrl: "https://api.cerebras.ai/v1", model: "llama-3.3-70b" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-2.5-flash" },
+  custom: { baseUrl: "", model: "" },
 };
 
 function credentials() {
@@ -44,6 +50,39 @@ $("#provider").addEventListener("change", (event) => {
   const config = providerDefaults[event.target.value];
   $("#baseUrl").value = config.baseUrl;
   $("#model").value = config.model;
+});
+
+$("#loadModels").addEventListener("click", async () => {
+  const button = $("#loadModels");
+  const status = $("#modelStatus");
+  const list = $("#modelOptions");
+  try {
+    const apiKey = $("#apiKey").value.trim();
+    const baseUrl = $("#baseUrl").value.trim();
+    if (!apiKey) throw new Error("ابتدا API Key را وارد کن.");
+    if (!baseUrl) throw new Error("Base URL را وارد کن.");
+    setBusy(button, true, "در حال دریافت...");
+    status.textContent = "در حال اتصال به ارائه‌دهنده و دریافت فهرست مدل‌ها...";
+    const response = await apiRequest("/api/models", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ api_key: apiKey, base_url: baseUrl }),
+    });
+    const result = await response.json();
+    list.replaceChildren();
+    for (const id of result.models || []) {
+      const option = document.createElement("option");
+      option.value = id;
+      list.append(option);
+    }
+    status.textContent = result.count
+      ? `${result.count} مدل دریافت شد؛ نام مدل را از فهرست انتخاب کن.`
+      : "ارائه‌دهنده فهرست مدلی برنگرداند؛ نام مدل را دستی وارد کن.";
+  } catch (error) {
+    status.textContent = `دریافت مدل‌ها ناموفق بود: ${error.message}`;
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 function appendMessage(role, content) {
