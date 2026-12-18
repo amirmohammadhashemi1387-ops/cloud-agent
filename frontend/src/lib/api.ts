@@ -118,13 +118,16 @@ export async function fetchModels(apiKey: string, baseUrl: string, opts: Request
 export interface HistoryItem { role: "user" | "assistant"; content: string }
 
 export async function sendChat(
-  c: Creds, message: string, history: HistoryItem[], opts: RequestOptions = {},
+  c: Creds, message: string, history: HistoryItem[], files: File[] = [], opts: RequestOptions = {},
 ): Promise<string> {
-  const res = await request(
-    "/api/chat",
-    json({ api_key: c.apiKey, base_url: c.baseUrl || null, model: c.model, message, history }),
-    { ...opts, secrets: [c.apiKey] },
-  );
+  const form = new FormData();
+  form.append("api_key", c.apiKey);
+  form.append("base_url", c.baseUrl || "");
+  form.append("model", c.model);
+  form.append("message", message);
+  form.append("history", JSON.stringify(history));
+  for (const file of files) form.append("files", file, file.name);
+  const res = await request("/api/chat", { method: "POST", body: form }, { ...opts, secrets: [c.apiKey], timeoutMs: 120_000 });
   const data = await res.json();
   return typeof data.reply === "string" ? data.reply : "";
 }
