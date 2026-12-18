@@ -195,7 +195,7 @@ export function describeError(e: unknown, t: (k: MessageKey, v?: Record<string, 
   }
   if (e.status === 503 || e.status === 401) return t("err.unconfigured");
   if (e.status === 413) return t("err.tooLarge");
-  if (e.status === 415) return t("err.unsupported");
+  if (e.status === 415) return e.detail || t("err.unsupported");
   if (e.detail && e.status >= 400 && e.status < 500) return e.detail; // backend validation text, shown as-is
   return t("err.http", { status: e.status });
 }
