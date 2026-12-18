@@ -42,3 +42,11 @@ export const FILE_EXTENSIONS = [
   ".xml", ".yaml", ".yml", ".toml", ".sql", ".sh", ".docx",
 ];
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+
+/** Models intended for text chat. Specialized audio, moderation and embedding
+ * endpoints may appear in provider model catalogs but reject chat completions. */
+export function isChatCompatibleModel(model: string): boolean {
+  const id = model.toLowerCase();
+  return !/(^|[\/_-])(whisper|orpheus|tts|text-to-speech|speech|audio|transcri(?:be|ption)|asr|diariz|embedding|embed|rerank|moderation|prompt-guard|guard)([\/_-]|$)/i.test(id);
+}
