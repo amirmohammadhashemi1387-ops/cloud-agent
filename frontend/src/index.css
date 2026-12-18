@@ -583,3 +583,144 @@ select.input option { background: var(--surface); color: var(--fg); }
   .composer-mini textarea { min-height: 32px !important; }
   .composer-mini .btn-icon { width: 36px; min-height: 36px; }
 }
+
+
+/* Compact, theme-aware thinking level selector in the chat composer. */
+.thinking-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+}
+.thinking-label {
+  padding: 0 6px;
+  color: var(--fg-subtle);
+  font-size: 11px;
+  font-weight: 650;
+}
+.thinking-option {
+  min-height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.thinking-option:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.thinking-option.is-active {
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.thinking-option:disabled { opacity: .55; }
+
+/* Provider navigation: responsive cards instead of the plain native select/list. */
+.provider-switcher-mobile {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.provider-switcher-track {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 1px 1px 5px;
+  scrollbar-width: thin;
+}
+.provider-switcher-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+.provider-switcher-chip:hover,
+.provider-switcher-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.provider-switcher-chip.is-active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.provider-switcher-chip .provider-mark {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  font-size: 9px;
+}
+.provider-switcher-desktop {
+  position: sticky;
+  top: calc(var(--topbar-h) + 18px);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm, none);
+}
+.provider-switcher-item {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 66px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--fg-muted);
+  text-align: start;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.provider-switcher-item:hover {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--fg);
+}
+.provider-switcher-item.is-active {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: linear-gradient(110deg, var(--accent-soft), color-mix(in srgb, var(--surface) 70%, var(--accent-soft)));
+  color: var(--fg);
+  box-shadow: inset 3px 0 0 var(--accent), 0 3px 12px color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.provider-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--accent-soft), var(--surface-2));
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+}
+@media (max-width: 560px) {
+  .thinking-control { min-height: 32px; }
+  .thinking-option { min-height: 25px; padding-inline: 7px; }
+  .thinking-label { padding-inline: 5px; }
+}

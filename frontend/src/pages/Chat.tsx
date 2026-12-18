@@ -11,6 +11,7 @@ import { ModelPicker } from "@/components/ModelPicker";
 import { FieldError, Spinner } from "@/components/ui";
 import { describeError } from "@/lib/api";
 import { hrefFor } from "@/lib/route";
+import { supportsThinkingLevel, type ThinkingLevel } from "@/lib/capabilities";
 import { useDraft, useSession, type ChatMessage } from "@/store/session";
 
 const MAX = 12000;
@@ -88,6 +89,7 @@ export default function Chat() {
   const [atBottom, setAtBottom] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [browserMode, setBrowserMode] = useState(false);
+  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>("normal");
   const [composerExpanded, setComposerExpanded] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -96,6 +98,7 @@ export default function Chat() {
 
   const { messages, chatBusy, active } = state;
   const hasMessages = messages.length > 0;
+  const showThinkingLevel = !!active && supportsThinkingLevel(active.providerId, active.model);
 
   const scrollToBottom = useCallback((smooth: boolean) => {
     const el = scroller.current;
@@ -137,7 +140,7 @@ export default function Chat() {
     setLocalError(null);
     stick.current = true;
     setDraft("");
-    const sent = await s.sendMessage(text, files, browserMode);
+    const sent = await s.sendMessage(text, files, browserMode, thinkingLevel);
     if (sent) setFiles([]);
     input.current?.focus();
   };
@@ -267,6 +270,23 @@ export default function Chat() {
             <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <ModelPicker />
+                {showThinkingLevel && (
+                  <div className="thinking-control" role="group" aria-label="Thinking level">
+                    <span className="thinking-label">Think</span>
+                    {(["low", "normal", "high"] as ThinkingLevel[]).map((level) => (
+                      <button
+                        key={level}
+                        type="button"
+                        className={thinkingLevel === level ? "thinking-option is-active" : "thinking-option"}
+                        aria-pressed={thinkingLevel === level}
+                        onClick={() => setThinkingLevel(level)}
+                        disabled={chatBusy}
+                      >
+                        {level === "normal" ? "Normal" : level === "low" ? "Low" : "High"}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
                 <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
                 <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>

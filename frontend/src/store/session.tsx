@@ -5,6 +5,7 @@ import {
   ApiError, KeyError, fetchModels, probeModel, sendChat, runBrowserTask, type Creds, type HistoryItem,
 } from "@/lib/api";
 import { PROVIDERS, detectProviderFromKey, isChatCompatibleModel, providerById, type ProviderId } from "@/lib/providers";
+import type { ThinkingLevel } from "@/lib/capabilities";
 
 /**
  * Session store. Everything here lives in memory only:
@@ -77,7 +78,7 @@ interface SessionApi {
   stopTests: (id: ProviderId) => void;
   setActive: (providerId: ProviderId, model: string) => void;
   resolveCreds: (m: ActiveModel | null) => Creds;
-  sendMessage: (text: string, files?: File[], browserMode?: boolean) => Promise<boolean>;
+  sendMessage: (text: string, files?: File[], browserMode?: boolean, thinkingLevel?: ThinkingLevel) => Promise<boolean>;
   retryMessage: (id: string) => void;
   stopChat: () => void;
   newChat: () => void;
@@ -260,7 +261,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .slice(-20)
       .map((m) => ({ role: m.role, content: m.content }));
 
-  const runChat = useCallback(async (userMsgId: string, text: string, priorMessages: ChatMessage[], files: File[] = [], browserMode = false) => {
+  const runChat = useCallback(async (userMsgId: string, text: string, priorMessages: ChatMessage[], files: File[] = [], browserMode = false, thinkingLevel: ThinkingLevel = "normal") => {
     const ctrl = new AbortController();
     chatAbort.current = ctrl;
     const assistantId = uid();
@@ -287,10 +288,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const creds = resolveCreds(active);
       let reply: string;
       if (browserMode) {
-        const result = await runBrowserTask(creds, text, null, { signal: ctrl.signal });
+        const result = await runBrowserTask(creds, text, null, thinkingLevel, { signal: ctrl.signal });
         reply = [result.reply || "وظیفه مرورگر پاسخی برنگرداند.", result.current_url ? `\n\nآدرس فعلی: ${result.current_url}` : "", result.actions?.length ? `\n\nمراحل:\n${result.actions.map((a) => `- ${a}`).join("\n")}` : "", result.note ? `\n\n${result.note}` : ""].join("");
       } else {
-        reply = await sendChat(creds, text, historyFrom(priorMessages), files, { signal: ctrl.signal });
+        reply = await sendChat(creds, text, historyFrom(priorMessages), files, thinkingLevel, { signal: ctrl.signal });
       }
       finish("done", { state: "done", content: reply || "…" });
     } catch (e) {
@@ -308,11 +309,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [resolveCreds]);
 
-  const sendMessage = useCallback(async (text: string, files: File[] = [], browserMode = false) => {
+  const sendMessage = useCallback(async (text: string, files: File[] = [], browserMode = false, thinkingLevel: ThinkingLevel = "normal") => {
     const trimmed = text.trim();
     if ((!trimmed && !files.length) || stateRef.current.chatBusy) return false;
     const prior = stateRef.current.messages;
-    void runChat(uid(), trimmed, prior, files, browserMode);
+    void runChat(uid(), trimmed, prior, files, browserMode, thinkingLevel);
     return true;
   }, [runChat]);
 

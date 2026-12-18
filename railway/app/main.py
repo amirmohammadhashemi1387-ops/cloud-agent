@@ -200,6 +200,16 @@ async def list_models(body: ModelsRequest, _: None = Depends(require_internal_au
         await client.close()
 
 
+def supports_reasoning_effort(base_url: str, model: str) -> bool:
+    host = (urlsplit(base_url).hostname or "api.openai.com").lower()
+    model_id = model.strip().lower()
+    if host == "api.openai.com":
+        return model_id in {"o1", "o3", "o4"} or model_id.startswith(("o1-", "o3-", "o4-", "gpt-5"))
+    if host == "api.groq.com":
+        return model_id in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
+    return False
+
+
 @app.post("/api/chat")
 async def chat(
     request: Request,
@@ -209,9 +219,12 @@ async def chat(
     message: str = Form(default="", max_length=12_000),
     history: str = Form(default="[]"),
     max_tokens: int = Form(default=1024, ge=1, le=4096),
+    thinking_level: str = Form(default="normal"),
     files: list[UploadFile] = File(default=[]),
     _: None = Depends(require_internal_auth),
 ) -> dict[str, str]:
+    if thinking_level not in {"low", "normal", "high"}:
+        raise HTTPException(status_code=400, detail="سطح تفکر معتبر نیست.")
     if not message.strip() and not files:
         raise HTTPException(status_code=400, detail="پیام یا حداقل یک فایل ارسال کن.")
     try:
@@ -292,12 +305,20 @@ async def chat(
 
     request_started = time.monotonic()
     try:
-        completion = await client.chat.completions.create(
-            model=model,
-            messages=messages,
-            temperature=0.3,
-            max_tokens=max_tokens,
-        )
+        completion_args: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.3,
+            "max_tokens": max_tokens,
+        }
+        if supports_reasoning_effort(base_url, model):
+            completion_args["reasoning_effort"] = "medium" if thinking_level == "normal" else thinking_level
+            if (urlsplit(base_url).hostname or "api.openai.com").lower() == "api.openai.com":
+                # OpenAI reasoning models use completion-token limits and do not accept temperature.
+                completion_args.pop("temperature", None)
+                completion_args.pop("max_tokens", None)
+                completion_args["max_completion_tokens"] = max_tokens
+        completion = await client.chat.completions.create(**completion_args)
         logger.info("Chat provider request completed in %.2fs", time.monotonic() - request_started)
         answer_content = completion.choices[0].message.content
         if isinstance(answer_content, list):
@@ -627,6 +648,7 @@ class BrowserTaskRequest(BaseModel):
     model: str = Field(default="gpt-4o-mini", min_length=1, max_length=120)
     task: str = Field(min_length=1, max_length=5_000)
     start_url: str | None = Field(default=None, max_length=2_000)
+    thinking_level: str = Field(default="normal", pattern="^(low|normal|high)$")
 
 
 @app.post("/api/browser/task")
@@ -680,15 +702,20 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             final_text = "وظیفه انجام نشد."
             for _step in range(MAX_BROWSER_STEPS):
                 browser_stage = "provider_request"
-                completion = await client.chat.completions.create(
-                    model=body.model,
-                    timeout=40.0,
-                    max_retries=0,
-                    messages=messages,
-                    tools=BROWSER_TOOLS,
-                    tool_choice="auto",
-                    temperature=0.1,
-                )
+                completion_args: dict[str, Any] = {
+                    "model": body.model,
+                    "timeout": 40.0,
+                    "max_retries": 0,
+                    "messages": messages,
+                    "tools": BROWSER_TOOLS,
+                    "tool_choice": "auto",
+                    "temperature": 0.1,
+                }
+                if supports_reasoning_effort(body.base_url or "", body.model):
+                    completion_args["reasoning_effort"] = "medium" if body.thinking_level == "normal" else body.thinking_level
+                    if (urlsplit(body.base_url or "").hostname or "api.openai.com").lower() == "api.openai.com":
+                        completion_args.pop("temperature", None)
+                completion = await client.chat.completions.create(**completion_args)
                 browser_stage = "provider_response_parse"
                 if not getattr(completion, "choices", None):
                     raise TypeError("Provider response contained no choices")

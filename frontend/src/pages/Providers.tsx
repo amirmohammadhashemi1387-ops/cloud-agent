@@ -102,16 +102,36 @@ export default function Providers() {
         <PageHeader title={t("prov.title")} subtitle={t("prov.subtitle")} />
 
         <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
-          {/* Provider selector: select on small screens, list on large ones */}
-          <div data-reveal>
-            <div className="field lg:hidden">
-              <label className="label" htmlFor={`${uid}-sel`}>{t("prov.select")}</label>
-              <select id={`${uid}-sel`} className="input model-provider-select" value={pid} onChange={(e) => s.selectProvider(e.target.value as ProviderId)}>
-                {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{providerLabel(p.id, t)}</option>)}
-              </select>
+          {/* Responsive provider switcher */}
+          <div data-reveal className="min-w-0">
+            <div className="provider-switcher-mobile lg:hidden">
+              <div className="label mb-2">{t("prov.select")}</div>
+              <nav className="provider-switcher-track" aria-label={t("prov.services")}>
+                {PROVIDERS.map((p) => {
+                  const sl = state.providers[p.id];
+                  const current = p.id === pid;
+                  const healthy = healthyCount(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={current ? "provider-switcher-chip is-active" : "provider-switcher-chip"}
+                      aria-current={current ? "true" : undefined}
+                      onClick={() => s.selectProvider(p.id)}
+                    >
+                      <span className="provider-mark">{providerLabel(p.id, t).slice(0, 2).toUpperCase()}</span>
+                      <span>{providerLabel(p.id, t)}</span>
+                      <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
+                    </button>
+                  );
+                })}
+              </nav>
             </div>
-            <nav className="hidden lg:block" aria-label={t("prov.services")}>
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            <nav className="provider-switcher-desktop hidden lg:block" aria-label={t("prov.services")}>
+              <div className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[.12em]" style={{ color: "var(--fg-subtle)" }}>
+                {t("prov.services")}
+              </div>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {PROVIDERS.map((p) => {
                   const sl = state.providers[p.id];
                   const current = p.id === pid;
@@ -120,14 +140,18 @@ export default function Providers() {
                     <li key={p.id}>
                       <button
                         type="button"
-                        className="nav-item w-full border-0 bg-transparent text-start"
+                        className={current ? "provider-switcher-item is-active" : "provider-switcher-item"}
                         aria-current={current ? "true" : undefined}
                         onClick={() => s.selectProvider(p.id)}
                       >
-                        {current && <span className="absolute inset-0" style={{ background: "var(--accent-soft)", borderRadius: "var(--radius-sm)", boxShadow: "inset 2px 0 0 var(--accent)" }} />}
-                        <span className="dot relative" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
-                        <span className="relative min-w-0 flex-1 truncate">{providerLabel(p.id, t)}</span>
-                        {healthy > 0 && <span className="num relative text-[12px]" style={{ color: "var(--ok)" }}>{n(healthy)}</span>}
+                        <span className="provider-mark">{providerLabel(p.id, t).slice(0, 2).toUpperCase()}</span>
+                        <span className="min-w-0 flex-1 text-start">
+                          <span className="block truncate text-[13px] font-semibold">{providerLabel(p.id, t)}</span>
+                          <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
+                            {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
+                          </span>
+                        </span>
+                        <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
                       </button>
                     </li>
                   );
