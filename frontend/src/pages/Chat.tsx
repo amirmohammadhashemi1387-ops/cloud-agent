@@ -90,6 +90,7 @@ export default function Chat() {
   const [files, setFiles] = useState<File[]>([]);
   const [browserMode, setBrowserMode] = useState(false);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>("normal");
+  const [thinkingMenuOpen, setThinkingMenuOpen] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -125,7 +126,7 @@ export default function Chat() {
     const el = input.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
   }, [draft]);
 
   const submit = async () => {
@@ -252,6 +253,7 @@ export default function Chat() {
           <form
             className={`composer glass ${composerExpanded ? "composer-expanded" : "composer-mini"}`}
             onFocusCapture={(e) => { if ((e.target as HTMLElement).id === "chat-input") setComposerExpanded(true); }}
+            onClickCapture={(e) => { if (!(e.target as HTMLElement).closest("button")) setComposerExpanded(true); }}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             style={{ borderRadius: "var(--radius-lg)" }}
           >
@@ -269,51 +271,31 @@ export default function Chat() {
               aria-invalid={!!localError}
               aria-describedby={localError ? "chat-err" : "chat-hint"}
             />
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <ModelPicker />
-                {showThinkingLevel && (
-                  <div className="thinking-control" role="group" aria-label="Thinking level">
-                    <span className="thinking-label">Think</span>
-                    {(["low", "normal", "high"] as ThinkingLevel[]).map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        className={thinkingLevel === level ? "thinking-option is-active" : "thinking-option"}
-                        aria-pressed={thinkingLevel === level}
-                        onClick={() => setThinkingLevel(level)}
-                        disabled={chatBusy}
-                      >
-                        {level === "normal" ? "Normal" : level === "low" ? "Low" : "High"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
-                <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
-                <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
-              </div>
-              <div className="flex items-center gap-2">
-                {composerExpanded && (
-                  <button type="button" className="btn btn-quiet btn-icon btn-sm" aria-label="Collapse message bar" title="Collapse message bar" onClick={(e) => { e.stopPropagation(); setComposerExpanded(false); }}>
-                    <Icon name="chevronDown" size={15} />
+            <div className="composer-toolbar flex flex-wrap items-center justify-start gap-1.5 px-2 pb-2 pt-1">
+              <ModelPicker />
+              {showThinkingLevel && (
+                <div className="thinking-menu-anchor">
+                  <button type="button" className="btn btn-quiet btn-sm thinking-trigger" aria-haspopup="menu" aria-expanded={thinkingMenuOpen} onClick={() => setThinkingMenuOpen((open) => !open)} disabled={chatBusy}>
+                    <Icon name="brain" size={15} /> Think: {thinkingLevel === "normal" ? "Normal" : thinkingLevel === "low" ? "Low" : "High"} <Icon name="chevronDown" size={13} />
                   </button>
-                )}
-                {draft.length > MAX - 2000 && (
-                  <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>
-                    {n(draft.length)}/{n(MAX)}
-                  </span>
-                )}
-                {chatBusy ? (
-                  <button type="button" className="btn btn-icon" style={{ borderColor: "var(--line-strong)" }} onClick={s.stopChat} aria-label={t("common.stop")} title={t("common.stop")}>
-                    <Icon name="stop" size={16} fill="currentColor" />
-                  </button>
-                ) : (
-                  <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim() && !files.length} aria-label={t("chat.send")} title={t("chat.send")}>
-                    <Icon name="send" size={18} directional={false} />
-                  </button>
-                )}
-              </div>
+                  {thinkingMenuOpen && (
+                    <div className="thinking-menu" role="menu" aria-label="Thinking level">
+                      {(["low", "normal", "high"] as ThinkingLevel[]).map((level) => (
+                        <button key={level} type="button" role="menuitemradio" aria-checked={thinkingLevel === level} className={thinkingLevel === level ? "thinking-menu-option is-active" : "thinking-menu-option"} onClick={() => { setThinkingLevel(level); setThinkingMenuOpen(false); }} disabled={chatBusy}>
+                          {level === "normal" ? "Normal" : level === "low" ? "Low" : "High"}
+                          {thinkingLevel === level && <Icon name="check" size={14} />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
+              <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
+              <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
+              {composerExpanded && <button type="button" className="btn btn-quiet btn-icon btn-sm" aria-label="Collapse message bar" title="Collapse message bar" onClick={(e) => { e.stopPropagation(); setComposerExpanded(false); }}><Icon name="chevronDown" size={15} /></button>}
+              {draft.length > MAX - 2000 && <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>{n(draft.length)}/{n(MAX)}</span>}
+              {chatBusy ? <button type="button" className="btn btn-icon" style={{ borderColor: "var(--line-strong)" }} onClick={s.stopChat} aria-label={t("common.stop")} title={t("common.stop")}><Icon name="stop" size={16} fill="currentColor" /></button> : <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim() && !files.length} aria-label={t("chat.send")} title={t("chat.send")}><Icon name="send" size={18} directional={false} /></button>}
             </div>
           </form>
           <div className="mt-2 min-h-[20px] px-1">
