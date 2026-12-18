@@ -4,9 +4,11 @@ import asyncio
 import base64
 import ipaddress
 import json
+import logging
 import os
 import re
 import socket
+import time
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
@@ -20,6 +22,8 @@ from fastapi.responses import Response
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator
 from playwright.async_api import Browser, Page, Route, async_playwright
+
+logger = logging.getLogger("cloud_agent")
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_DOCUMENT_CHARS = 55_000
@@ -233,6 +237,7 @@ async def chat(
     messages.extend(clean_history)
     messages.append({"role": "user", "content": content_parts})
 
+    request_started = time.monotonic()
     try:
         completion = await client.chat.completions.create(
             model=model,
@@ -240,6 +245,7 @@ async def chat(
             temperature=0.3,
             max_tokens=max_tokens,
         )
+        logger.info("Chat provider request completed in %.2fs", time.monotonic() - request_started)
         answer_content = completion.choices[0].message.content
         if isinstance(answer_content, list):
             chunks: list[str] = []
@@ -257,7 +263,7 @@ async def chat(
             answer = answer_content or "پاسخی از مدل دریافت نشد."
         return {"reply": answer}
     except Exception as exc:
-        print(f"Provider chat request failed: {type(exc).__name__}", flush=True)
+        logger.exception("Chat provider request failed (%s) after %.2fs", type(exc).__name__, time.monotonic() - request_started)
         raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {type(exc).__name__}") from None
     finally:
         await client.close()
@@ -564,12 +570,16 @@ async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_inter
     action_log: list[str] = []
     browser: Browser | None = None
 
+    browser_started = time.monotonic()
+    browser_stage = "playwright_startup"
     try:
         async with async_playwright() as playwright:
+            browser_stage = "chromium_launch"
             browser = await playwright.chromium.launch(
                 headless=True,
                 args=["--no-sandbox", "--disable-dev-shm-usage"],
             )
+            browser_stage = "browser_context"
             context = await browser.new_context(
                 viewport={"width": 1365, "height": 900},
                 accept_downloads=False,
@@ -577,6 +587,7 @@ async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_inter
             )
             await context.route("**/*", guard_browser_route)
             page = await context.new_page()
+            browser_stage = "page_navigation"
 
             if body.start_url:
                 start_url = validate_public_url(body.start_url)
@@ -602,6 +613,7 @@ async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_inter
                 },
             ]
             final_text = "وظیفه انجام نشد."
+            browser_stage = "provider_completion"
 
             for _step in range(MAX_BROWSER_STEPS):
                 completion = await client.chat.completions.create(
@@ -647,7 +659,11 @@ async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_inter
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"اجرای مرورگر یا مدل با خطا روبه‌رو شد: {type(exc).__name__}") from None
+        logger.exception(
+            "Browser task failed at stage=%s (%s) after %.2fs",
+            browser_stage, type(exc).__name__, time.monotonic() - browser_started,
+        )
+        raise HTTPException(status_code=502, detail=f"اجرای مرورگر یا مدل با خطا روبه‌رو شد: {type(exc).__name__} در مرحله {browser_stage}") from None
     finally:
         if browser is not None:
             await browser.close()
