@@ -227,25 +227,30 @@ export default function Providers() {
               </div>
 
               <div className="grid gap-4">
-                <div className="field">
-                  <label className="label" htmlFor={urlId}>{t("prov.baseUrl")}</label>
-                  {pid === "custom" ? (
-                    <input
-                      id={urlId} className="input mono" dir="ltr" type="url" inputMode="url" autoComplete="off" spellCheck={false}
-                      placeholder="https://api.example.com/v1"
-                      value={slot.baseUrl}
-                      aria-invalid={!!baseErr}
-                      aria-describedby={baseErr ? `${urlId}-e` : undefined}
-                      onChange={(e) => s.setBaseUrl(pid, e.target.value)}
-                    />
-                  ) : (
-                    <>
-                      <input id={urlId} className="input mono" dir="ltr" readOnly value={preset.baseUrl} aria-describedby={`${urlId}-h`} />
-                      <p id={`${urlId}-h`} className="hint">{t("prov.baseUrlLocked")}</p>
-                    </>
+                <AnimatePresence initial={false}>
+                  {pid === "custom" && (
+                    <motion.div
+                      key="custom-base-url"
+                      className="field"
+                      initial={{ opacity: 0, height: 0, y: -6 }}
+                      animate={{ opacity: 1, height: "auto", y: 0 }}
+                      exit={{ opacity: 0, height: 0, y: -6 }}
+                      transition={{ duration: 0.18 }}
+                      style={{ overflow: "hidden" }}
+                    >
+                      <label className="label" htmlFor={urlId}>{t("prov.baseUrl")}</label>
+                      <input
+                        id={urlId} className="input mono" dir="ltr" type="url" inputMode="url" autoComplete="off" spellCheck={false}
+                        placeholder="https://api.example.com/v1"
+                        value={slot.baseUrl}
+                        aria-invalid={!!baseErr}
+                        aria-describedby={baseErr ? `${urlId}-e` : undefined}
+                        onChange={(e) => s.setBaseUrl(pid, e.target.value)}
+                      />
+                      <FieldError id={`${urlId}-e`}>{baseErr && describeError(baseErr, t)}</FieldError>
+                    </motion.div>
                   )}
-                  <FieldError id={`${urlId}-e`}>{baseErr && describeError(baseErr, t)}</FieldError>
-                </div>
+                </AnimatePresence>
 
                 <div className="field">
                   <label className="label" htmlFor={keyId}>{t("prov.apiKey")}</label>
