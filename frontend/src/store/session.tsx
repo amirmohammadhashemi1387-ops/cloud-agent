@@ -307,11 +307,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [resolveCreds]);
 
-  const sendMessage = useCallback(async (text: string) => {
+  const sendMessage = useCallback(async (text: string, files: File[] = [], browserMode = false) => {
     const trimmed = text.trim();
-    if (!trimmed || stateRef.current.chatBusy) return false;
+    if ((!trimmed && !files.length) || stateRef.current.chatBusy) return false;
     const prior = stateRef.current.messages;
-    void runChat(uid(), trimmed, prior);
+    void runChat(uid(), trimmed, prior, files, browserMode);
     return true;
   }, [runChat]);
 
