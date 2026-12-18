@@ -37,6 +37,12 @@
         <select id="provider">
           <option value="openai">OpenAI</option>
           <option value="openrouter">OpenRouter</option>
+          <option value="groq">Groq</option>
+          <option value="together">Together AI</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="mistral">Mistral</option>
+          <option value="cerebras">Cerebras</option>
+          <option value="gemini">Google Gemini (سازگار با OpenAI)</option>
           <option value="custom">سازگار با OpenAI (سفارشی)</option>
         </select>
 
@@ -44,7 +50,12 @@
         <input id="baseUrl" type="url" dir="ltr" value="https://api.openai.com/v1" autocomplete="off" />
 
         <label for="model">نام مدل</label>
-        <input id="model" type="text" dir="ltr" value="gpt-4o-mini" autocomplete="off" />
+        <div class="model-row">
+          <input id="model" type="text" dir="ltr" value="gpt-4o-mini" list="modelOptions" autocomplete="off" />
+          <datalist id="modelOptions"></datalist>
+          <button id="loadModels" class="secondary-button" type="button">دریافت مدل‌ها</button>
+        </div>
+        <p id="modelStatus" class="field-hint" aria-live="polite">نام مدل را می‌توانی دستی وارد کنی یا فهرست مدل‌ها را دریافت کنی.</p>
 
         <label for="apiKey">API Key</label>
         <input id="apiKey" type="password" dir="ltr" placeholder="کلید API را وارد کن" autocomplete="off" />
