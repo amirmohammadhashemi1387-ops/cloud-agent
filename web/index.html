@@ -1,1 +1,160 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101827" />
+  <title>Cloud Agent</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">✦</div>
+        <div>
+          <div class="brand-name">Cloud Agent</div>
+          <div class="brand-subtitle">دستیار چندمدلی و ابزارمحور</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="status-dot"></span>
+        <span class="status-label">نسخه آزمایشی</span>
+      </div>
+    </header>
 
+    <main class="layout">
+      <aside class="settings-panel panel">
+        <div class="panel-heading">
+          <div>
+            <div class="eyebrow">تنظیمات اتصال</div>
+            <h1>مدل هوش مصنوعی</h1>
+          </div>
+          <span class="step-number">01</span>
+        </div>
+
+        <label for="provider">ارائه‌دهنده</label>
+        <select id="provider">
+          <option value="openai">OpenAI</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="custom">سازگار با OpenAI (سفارشی)</option>
+        </select>
+
+        <label for="baseUrl">Base URL</label>
+        <input id="baseUrl" type="url" dir="ltr" value="https://api.openai.com/v1" autocomplete="off" />
+
+        <label for="model">نام مدل</label>
+        <input id="model" type="text" dir="ltr" value="gpt-4o-mini" autocomplete="off" />
+
+        <label for="apiKey">API Key</label>
+        <input id="apiKey" type="password" dir="ltr" placeholder="کلید API را وارد کن" autocomplete="off" />
+        <p class="field-hint">کلید فقط برای درخواست جاری در حافظه همین صفحه استفاده می‌شود و در دیتابیس ذخیره نمی‌شود.</p>
+
+        <div class="connection-note">
+          <span class="note-icon">i</span>
+          <span>از کلیدی استفاده کن که اجازه استفاده از API را دارد. هزینه درخواست‌ها به حساب ارائه‌دهنده مدل محاسبه می‌شود.</span>
+        </div>
+
+        <div class="settings-footer">
+          <span class="secure-icon">⌑</span>
+          <span>ارتباط مرورگر با Worker از HTTPS استفاده می‌کند.</span>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <nav class="tabs" aria-label="بخش‌های برنامه">
+          <button class="tab active" data-tab="chat" type="button"><span>✧</span> گفتگو</button>
+          <button class="tab" data-tab="browser" type="button"><span>◎</span> مرورگر Agent</button>
+          <button class="tab" data-tab="files" type="button"><span>↥</span> ویرایش فایل</button>
+        </nav>
+
+        <section class="tab-panel active" id="chatPanel">
+          <div class="workspace-heading">
+            <div>
+              <div class="eyebrow">گفتگوی هوشمند</div>
+              <h2>چه کاری انجام بدیم؟</h2>
+              <p>با مدل انتخابی گفتگو کن. سابقه گفتگو فقط تا زمان باز بودن این صفحه نگه‌داری می‌شود.</p>
+            </div>
+            <button id="clearChat" class="ghost-button" type="button">گفتگوی جدید</button>
+          </div>
+
+          <div id="chatMessages" class="chat-messages" aria-live="polite">
+            <div class="welcome-card">
+              <div class="welcome-icon">✦</div>
+              <h3>به Cloud Agent خوش اومدی</h3>
+              <p>API Key رو در پنل کناری وارد کن و یک پیام بنویس. این نسخه شروعی برای اتصال مدل‌ها و ابزارهای Agent است.</p>
+              <div class="suggestions">
+                <button class="suggestion" data-prompt="می‌تونی قابلیت‌ها و محدودیت‌های این نسخه رو توضیح بدی؟" type="button">قابلیت‌های نسخه</button>
+                <button class="suggestion" data-prompt="برای ساخت یک Agent چندمرحله‌ای چه معماری‌ای پیشنهاد می‌کنی؟" type="button">طراحی Agent</button>
+              </div>
+            </div>
+          </div>
+
+          <form id="chatForm" class="composer">
+            <textarea id="chatInput" rows="1" placeholder="پیامت رو بنویس..." maxlength="12000"></textarea>
+            <button id="chatSend" class="send-button" type="submit" aria-label="ارسال پیام">↑</button>
+          </form>
+          <div class="composer-footnote">مدل ممکن است اشتباه کند؛ قبل از استفاده از خروجی‌ها آن‌ها را بررسی کن.</div>
+        </section>
+
+        <section class="tab-panel" id="browserPanel" hidden>
+          <div class="workspace-heading">
+            <div>
+              <div class="eyebrow">اتوماسیون وب</div>
+              <h2>مرورگر Agent</h2>
+              <p>Agent می‌تواند صفحه عمومی را باز کند، متن بخواند و با کنترل‌های عادی تعامل کند.</p>
+            </div>
+            <span class="capability-pill">Playwright</span>
+          </div>
+
+          <form id="browserForm" class="tool-form">
+            <label for="startUrl">آدرس شروع (اختیاری)</label>
+            <input id="startUrl" type="url" dir="ltr" placeholder="https://example.com" />
+            <label for="browserTask">چه کاری انجام شود؟</label>
+            <textarea id="browserTask" rows="4" maxlength="5000" placeholder="مثلاً: صفحه را باز کن، عنوان و بخش‌های اصلی آن را استخراج کن و خلاصه بده."></textarea>
+            <button id="browserRun" class="primary-button" type="submit"><span>✧</span> اجرای وظیفه</button>
+          </form>
+
+          <div class="safety-callout">
+            <strong>محدودیت ایمنی مرورگر</strong>
+            <p>این نسخه رمز عبور، کد ورود و اطلاعات پرداخت وارد نمی‌کند و عملیات نهایی مثل خرید، پرداخت، حذف، ارسال یا انتشار را انجام نمی‌دهد. مرورگر بعد از پایان درخواست بسته می‌شود و ورود به حساب‌ها در این نسخه پشتیبانی نمی‌شود.</p>
+          </div>
+          <div id="browserResult" class="result-card" hidden></div>
+        </section>
+
+        <section class="tab-panel" id="filesPanel" hidden>
+          <div class="workspace-heading">
+            <div>
+              <div class="eyebrow">پردازش سند</div>
+              <h2>ویرایش فایل با AI</h2>
+              <p>فایل متنی یا DOCX را انتخاب کن و تغییرات موردنظرت را توضیح بده.</p>
+            </div>
+            <span class="capability-pill">حداکثر ۱۰MB</span>
+          </div>
+
+          <form id="fileForm" class="tool-form">
+            <label for="fileInput">انتخاب فایل</label>
+            <input id="fileInput" class="file-input" type="file" accept=".txt,.md,.json,.csv,.py,.js,.ts,.jsx,.tsx,.html,.css,.xml,.yaml,.yml,.toml,.sql,.sh,.docx" />
+            <div id="fileMeta" class="file-meta">فایلی انتخاب نشده است.</div>
+            <label for="fileInstruction">دستور ویرایش</label>
+            <textarea id="fileInstruction" rows="4" maxlength="5000" placeholder="مثلاً: غلط‌های نگارشی را اصلاح کن، متن را روان‌تر کن و ساختار اصلی را حفظ کن."></textarea>
+            <button id="fileRun" class="primary-button" type="submit"><span>✧</span> ویرایش و دریافت فایل</button>
+          </form>
+
+          <div class="safety-callout">
+            <strong>فرمت‌های این نسخه</strong>
+            <p>TXT، Markdown، JSON، CSV، فایل‌های کد و DOCX. خروجی DOCX از متن استخراج‌شده ساخته می‌شود؛ بنابراین ممکن است قالب‌بندی و جدول‌های فایل اصلی حفظ نشوند. PDF و Excel هنوز اضافه نشده‌اند.</p>
+          </div>
+          <div id="fileResult" class="result-card" hidden></div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span>Cloud Agent · Starter 0.1.0</span>
+      <span>کلید API را روی دستگاه مشترک وارد نکن.</span>
+    </footer>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
