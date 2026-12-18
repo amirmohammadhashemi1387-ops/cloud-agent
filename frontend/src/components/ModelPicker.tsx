@@ -12,23 +12,24 @@ export function ModelPicker() {
   const { t } = useI18n();
   const { state, healthyModels, setActive } = useSession();
   const active = state.active;
+  const activeChatModel = active && isChatCompatibleModel(active.model) ? active : null;
 
-  const activeIsHealthy = !!active && isChatCompatibleModel(active.model) && healthyModels.some((m) => m.providerId === active.providerId && m.model === active.model);
+  const activeIsHealthy = !!activeChatModel && healthyModels.some((m) => m.providerId === activeChatModel.providerId && m.model === activeChatModel.model);
   const keyMissing = (id: string) => {
     const provider = state.providers[id as keyof typeof state.providers];
     return !provider?.apiKey.trim();
   };
 
   const label = useMemo(
-    () => (active ? active.model : t("chat.modelNone")),
-    [active, t],
+    () => (activeChatModel ? activeChatModel.model : t("chat.modelNone")),
+    [activeChatModel, t],
   );
 
   return (
     <Popover
       placement="top"
       align="start"
-      triggerLabel={`${t("chat.model")}: ${active ? `${providerLabel(active.providerId, t)} ${active.model}` : t("chat.modelNone")}`}
+      triggerLabel={`${t("chat.model")}: ${activeChatModel ? `${providerLabel(activeChatModel.providerId, t)} ${activeChatModel.model}` : t("chat.modelNone")}`}
       triggerClassName="btn btn-sm model-picker-trigger min-w-0 max-w-[62vw] sm:max-w-[320px]"
       panelClassName="w-[min(92vw,360px)]"
       trigger={
@@ -71,7 +72,7 @@ export function ModelPicker() {
                 })}
               </>
             )}
-            {active && !activeIsHealthy && (
+            {activeChatModel && !activeIsHealthy && (
               <>
                 <div className="px-2.5 pb-1 pt-2 text-[11.5px] font-semibold uppercase tracking-wide" style={{ color: "var(--fg-subtle)" }}>
                   {t("chat.untested")}
@@ -79,9 +80,9 @@ export function ModelPicker() {
                 <button type="button" role="menuitemradio" aria-checked className="menu-item" onClick={close}>
                   <span className="dot" />
                   <span className="min-w-0 flex-1">
-                    <span className="mono ltr-text block truncate">{active.model}</span>
+                    <span className="mono ltr-text block truncate">{activeChatModel.model}</span>
                     <span className="block text-[12px]" style={{ color: "var(--fg-subtle)" }}>
-                      {providerLabel(active.providerId, t)}{keyMissing(active.providerId) ? ` · ${t("chat.keyMissing")}` : ""}
+                      {providerLabel(activeChatModel.providerId, t)}{keyMissing(activeChatModel.providerId) ? ` · ${t("chat.keyMissing")}` : ""}
                     </span>
                   </span>
                   <Icon name="check" size={16} style={{ color: "var(--accent-text)" }} />
