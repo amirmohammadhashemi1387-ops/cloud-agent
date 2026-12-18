@@ -13,6 +13,19 @@ const providerDefaults = {
   custom: { baseUrl: "", model: "" },
 };
 
+function detectProviderFromKey(rawKey) {
+  const key = rawKey.trim();
+  // Only recognize distinctive prefixes. Ambiguous formats (for example sk-)
+  // are intentionally not guessed or sent to unrelated providers.
+  const signatures = [
+    { id: "openrouter", test: value => value.startsWith("sk-or-v1-") },
+    { id: "groq", test: value => value.startsWith("gsk_") },
+    { id: "gemini", test: value => value.startsWith("AIza") },
+    { id: "openai", test: value => value.startsWith("sk-proj-") || value.startsWith("sk-svcacct-") },
+  ];
+  return signatures.find(item => item.test(key))?.id || null;
+}
+
 function credentials() {
   const apiKey = $("#apiKey").value.trim();
   const baseUrl = $("#baseUrl").value.trim();
@@ -52,6 +65,24 @@ $("#provider").addEventListener("change", (event) => {
   $("#modelManual").value = config.model;
   $("#modelSelect").value = "";
   $("#modelStatus").textContent = "ارائه‌دهنده تغییر کرد؛ برای دریافت فهرست مدل‌ها دکمه بارگذاری را بزن.";
+});
+
+$("#detectProvider").addEventListener("click", () => {
+  const status = $("#providerDetectStatus");
+  const apiKey = $("#apiKey").value.trim();
+  if (!apiKey) {
+    status.textContent = "ابتدا API Key را وارد کن.";
+    return;
+  }
+  const providerId = detectProviderFromKey(apiKey);
+  if (!providerId) {
+    status.textContent = "نوع این کلید از روی پیشوند قابل تشخیص قطعی نیست. برای امنیت، آن را به ارائه‌دهنده‌های دیگر نمی‌فرستیم؛ نام سرویس صادرکننده کلید را بررسی و دستی انتخاب کن.";
+    return;
+  }
+  $("#provider").value = providerId;
+  $("#provider").dispatchEvent(new Event("change"));
+  status.textContent = "ارائه‌دهنده از روی قالب کلید تشخیص داده شد؛ اکنون فقط اتصال همان سرویس بررسی می‌شود...";
+  $("#loadModels").click();
 });
 
 $("#modelSelect").addEventListener("change", () => { $("#modelManual").value = ""; });
