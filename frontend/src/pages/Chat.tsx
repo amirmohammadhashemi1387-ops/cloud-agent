@@ -276,7 +276,7 @@ export default function Chat() {
               {showThinkingLevel && (
                 <div className="thinking-menu-anchor">
                   <button type="button" className="btn btn-quiet btn-sm thinking-trigger" aria-haspopup="menu" aria-expanded={thinkingMenuOpen} onClick={() => setThinkingMenuOpen((open) => !open)} disabled={chatBusy}>
-                    <Icon name="brain" size={15} /> Think: {thinkingLevel === "normal" ? "Normal" : thinkingLevel === "low" ? "Low" : "High"} <Icon name="chevronDown" size={13} />
+                    <Icon name="settings" size={15} /> Think: {thinkingLevel === "normal" ? "Normal" : thinkingLevel === "low" ? "Low" : "High"} <Icon name="chevronDown" size={13} />
                   </button>
                   {thinkingMenuOpen && (
                     <div className="thinking-menu" role="menu" aria-label="Thinking level">
