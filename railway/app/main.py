@@ -177,7 +177,8 @@ async def chat(body: ChatRequest, _: None = Depends(require_internal_auth)) -> d
         answer = completion.choices[0].message.content or "پاسخی از مدل دریافت نشد."
         return {"reply": answer}
     except Exception as exc:
-        # Do not log request bodies or provider credentials.
+        # Log only the exception class; never log request bodies or provider credentials.
+        print(f"Provider chat request failed: {type(exc).__name__}", flush=True)
         raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {type(exc).__name__}") from None
     finally:
         await client.close()
