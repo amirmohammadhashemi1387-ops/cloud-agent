@@ -1,4 +1,4 @@
-name = "cloud-agent-starter"
+name = "cloud-agent"
 main = "cloudflare/worker.js"
 compatibility_date = "2026-12-18"
 
