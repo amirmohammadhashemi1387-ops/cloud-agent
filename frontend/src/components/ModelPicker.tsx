@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useI18n } from "@/i18n";
-import { providerLabel } from "@/lib/label";\nimport { isChatCompatibleModel } from "@/lib/providers";
+import { providerLabel } from "@/lib/label";
+import { isChatCompatibleModel } from "@/lib/providers";
 import { hrefFor } from "@/lib/route";
 import { useSession } from "@/store/session";
 import { Icon } from "./Icon";
