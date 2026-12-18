@@ -297,12 +297,6 @@ async def edit_file(
 ) -> Response:
     filename = Path(file.filename or "uploaded-file.txt").name
     extension = Path(filename).suffix.lower()
-    if extension not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(
-            status_code=415,
-            detail="نسخه فعلی از فایل‌های متنی، کد و DOCX پشتیبانی می‌کند. PDF و Excel در مرحله بعد اضافه می‌شوند.",
-        )
-
     raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="حداکثر حجم فایل در نسخه فعلی ۱۰ مگابایت است.")
@@ -315,7 +309,7 @@ async def edit_file(
         else:
             original_text = raw.decode("utf-8-sig")
     except Exception:
-        raise HTTPException(status_code=400, detail="خواندن فایل ممکن نشد؛ برای فایل متنی از UTF-8 استفاده کن.") from None
+        raise HTTPException(status_code=415, detail="فایل دریافت شد، اما محتوای باینری این قالب هنوز قابل ویرایش نیست؛ فایل متنی UTF-8 یا DOCX را امتحان کن.") from None
 
     if len(original_text) > MAX_DOCUMENT_CHARS:
         raise HTTPException(status_code=413, detail="متن فایل برای نسخه اولیه بیش از حد طولانی است.")
