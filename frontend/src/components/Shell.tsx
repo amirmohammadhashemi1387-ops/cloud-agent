@@ -160,7 +160,7 @@ export function Shell({ route, title, children }: { route: RouteId | "notfound";
           <ThemeMenu />
         </header>
 
-        <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <main id="main" ref={main} tabIndex={-1} className="min-w-0 w-full max-w-full flex-1 overflow-x-clip outline-none">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={route}
