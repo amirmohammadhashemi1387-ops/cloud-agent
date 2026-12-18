@@ -121,7 +121,7 @@ export default function Providers() {
 
         <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
           {/* Responsive provider switcher */}
-          <div data-reveal className="min-w-0">
+          <div data-reveal className="provider-select-wrap min-w-0">
             <div className="provider-select-mobile lg:hidden" ref={providerMenuRef}>
               <div className="label mb-2">{t("prov.select")}</div>
               <button
