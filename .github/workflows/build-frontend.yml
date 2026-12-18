@@ -1,6 +1,7 @@
 name: Build and publish Cloud Agent frontend
 
 on:
+  # Keep the built single-file app in sync whenever frontend source or this workflow changes.
   push:
     branches: [main]
     paths:
