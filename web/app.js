@@ -63,7 +63,7 @@ async function apiRequest(path, options = {}) {
   return response;
 }
 
-// Unified provider/model laboratory. Keys are used only with the selected provider.
+// Unified provider/model laboratory. Keys stay in page memory only.
 const labProvider = $("#labProvider");
 const labBaseUrl = $("#labBaseUrl");
 const labApiKey = $("#labApiKey");
@@ -74,85 +74,79 @@ const labModelSelect = $("#labModelSelect");
 const labStatus = $("#labStatus");
 const labSummary = $("#labSummary");
 const labResults = $("#labResults");
+const chatModelSelect = $("#chatModelSelect");
 let labModels = [];
+const healthyChatModels = new Map();
 
 function setLabProvider(providerId) {
   const config = providerDefaults[providerId] || providerDefaults.custom;
   labBaseUrl.value = config.baseUrl;
   labModels = [];
-  labModelSelect.replaceChildren(new Option("ابتدا فهرست مدل‌ها را دریافت کن", ""));
+  labModelSelect.replaceChildren(new Option("دریافت مدل‌ها", ""));
   labModelSelect.disabled = true;
   labTestAll.disabled = true;
   labTestSelected.disabled = true;
   labSummary.hidden = true;
   labResults.replaceChildren();
-  const empty = document.createElement("div");
-  empty.className = "lab-empty";
-  empty.textContent = "برای این ارائه‌دهنده هنوز آزمایشی انجام نشده است.";
-  labResults.append(empty);
-  labStatus.textContent = "ارائه‌دهنده انتخاب شد؛ کلید مخصوص همین سرویس را وارد کن.";
+  labStatus.textContent = "";
 }
 labProvider.addEventListener("change", () => setLabProvider(labProvider.value));
 setLabProvider(labProvider.value);
 
-function labRequestBody(model, message) {
+function labRequestBody(model) {
   return {
     api_key: labApiKey.value.trim(),
     base_url: labBaseUrl.value.trim() || null,
     model,
-    message,
+    message: "OK",
     history: [],
+    max_tokens: 2,
   };
 }
 
-async function runModelHealthCheck(model, row) {
-  row.dataset.state = "pending";
-  row.querySelector(".lab-result-status").textContent = "در حال آزمایش…";
-  try {
-    const response = await apiRequest("/api/chat", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(labRequestBody(model, "Reply with exactly: OK")),
-    });
-    const result = await response.json();
-    if (typeof result.reply !== "string" || !result.reply.trim()) {
-      throw new Error("پاسخ خالی بود");
-    }
-    row.dataset.state = "success";
-    row.querySelector(".lab-result-status").textContent = "✓ این مدل سالم است";
-    row.querySelector(".lab-result-detail").textContent = "مدل به درخواست آزمایشی پاسخ داد.";
-    return true;
-  } catch (error) {
-    row.dataset.state = "error";
-    row.querySelector(".lab-result-status").textContent = "آزمایش ناموفق";
-    row.querySelector(".lab-result-detail").textContent = error.message;
-    return false;
-  }
+function addHealthyModel(providerId, model, baseUrl, apiKey) {
+  const id = `${providerId}::${model}`;
+  healthyChatModels.set(id, { providerId, model, baseUrl, apiKey });
+  const providerName = labProvider.options[labProvider.selectedIndex]?.textContent || providerId;
+  const label = `${providerName} · ${model}`;
+  const existing = [...chatModelSelect.options].find(item => item.value === id);
+  if (existing) existing.textContent = label;
+  else chatModelSelect.add(new Option(label, id));
+  chatModelSelect.value = id;
 }
 
+chatModelSelect.addEventListener("change", () => {
+  const selected = healthyChatModels.get(chatModelSelect.value);
+  if (!selected) return;
+  $("#provider").value = selected.providerId;
+  $("#provider").dispatchEvent(new Event("change"));
+  $("#baseUrl").value = selected.baseUrl;
+  $("#apiKey").value = selected.apiKey;
+  $("#modelManual").value = selected.model;
+  $("#modelSelect").value = "";
+  switchTab("chat");
+  $("#chatInput").focus();
+});
+
 function createLabResultRow(model) {
-  const row = document.createElement("article");
+  const row = document.createElement("div");
   row.className = "lab-result-row";
-  row.dataset.model = model;
-  const name = document.createElement("strong");
+  const name = document.createElement("span");
   name.className = "lab-result-model";
   name.textContent = model;
   const status = document.createElement("span");
   status.className = "lab-result-status";
-  status.textContent = "در صف بررسی";
-  const detail = document.createElement("p");
-  detail.className = "lab-result-detail";
-  detail.textContent = "هنوز بررسی نشده است.";
-  row.append(name, status, detail);
+  status.textContent = "…";
+  row.append(name, status);
   return row;
 }
 
 async function loadLabModels() {
   const apiKey = labApiKey.value.trim();
-  if (!apiKey) throw new Error("API Key مخصوص ارائه‌دهنده انتخاب‌شده را وارد کن.");
+  if (!apiKey) throw new Error("API Key را وارد کن.");
   if (!labBaseUrl.value.trim()) throw new Error("Base URL را وارد کن.");
-  setBusy(labLoadModels, true, "در حال دریافت…");
-  labStatus.textContent = "در حال دریافت فهرست مدل‌ها از ارائه‌دهنده انتخاب‌شده…";
+  setBusy(labLoadModels, true, "…");
+  labStatus.textContent = "در حال دریافت…";
   labModels = [];
   labTestAll.disabled = true;
   labTestSelected.disabled = true;
@@ -166,19 +160,11 @@ async function loadLabModels() {
     labModels = Array.isArray(result.models) ? result.models : [];
     labModelSelect.replaceChildren();
     for (const model of labModels) labModelSelect.add(new Option(model, model));
-    labModelSelect.disabled = labModels.length === 0;
-    labTestAll.disabled = labModels.length === 0;
-    labTestSelected.disabled = labModels.length === 0;
-    labStatus.textContent = labModels.length
-      ? `${labModels.length} مدل دریافت شد. می‌توانی یک مدل یا همه مدل‌ها را بررسی کنی.`
-      : "این سرویس فهرست مدلی برنگرداند.";
+    labModelSelect.disabled = !labModels.length;
+    labTestAll.disabled = !labModels.length;
+    labTestSelected.disabled = !labModels.length;
+    labStatus.textContent = labModels.length ? `${labModels.length} مدل` : "مدلی پیدا نشد.";
     labResults.replaceChildren();
-    if (!labModels.length) {
-      const empty = document.createElement("div");
-      empty.className = "lab-empty";
-      empty.textContent = "مدلی برای بررسی پیدا نشد.";
-      labResults.append(empty);
-    }
     return labModels;
   } finally {
     setBusy(labLoadModels, false);
@@ -187,18 +173,14 @@ async function loadLabModels() {
 
 labLoadModels.addEventListener("click", async () => {
   try { await loadLabModels(); }
-  catch (error) { labStatus.textContent = `دریافت مدل‌ها ناموفق بود: ${error.message}`; }
+  catch (error) { labStatus.textContent = error.message; }
 });
 
 async function testLabModels(models) {
-  if (!labApiKey.value.trim()) {
-    labStatus.textContent = "ابتدا API Key را وارد کن.";
-    return;
-  }
-  if (!models.length) {
-    labStatus.textContent = "مدلی برای آزمایش وجود ندارد.";
-    return;
-  }
+  const apiKey = labApiKey.value.trim();
+  if (!apiKey || !models.length) return;
+  const providerId = labProvider.value;
+  const baseUrl = labBaseUrl.value.trim();
   labTestAll.disabled = true;
   labTestSelected.disabled = true;
   labLoadModels.disabled = true;
@@ -208,29 +190,45 @@ async function testLabModels(models) {
   rows.forEach(row => labResults.append(row));
   let passed = 0;
   for (let index = 0; index < models.length; index += 1) {
-    labStatus.textContent = `در حال بررسی مدل ${index + 1} از ${models.length}: ${models[index]}`;
-    if (await runModelHealthCheck(models[index], rows[index])) passed += 1;
+    const row = rows[index];
+    const status = row.querySelector(".lab-result-status");
+    try {
+      const response = await apiRequest("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(labRequestBody(models[index])),
+      });
+      const result = await response.json();
+      if (typeof result.reply !== "string" || !result.reply.trim()) throw new Error("پاسخ خالی");
+      row.dataset.state = "success";
+      status.textContent = "✓ سالم";
+      addHealthyModel(providerId, models[index], baseUrl, apiKey);
+      passed += 1;
+    } catch (error) {
+      row.dataset.state = "error";
+      status.textContent = "✕ ناموفق";
+      row.title = error.message;
+    }
   }
   labSummary.hidden = false;
-  labSummary.textContent = `بررسی تمام شد: ${passed} مدل سالم از ${models.length} مدل.`;
-  labStatus.textContent = "بررسی مدل‌های انتخاب‌شده به پایان رسید.";
-  labTestAll.disabled = false;
-  labTestSelected.disabled = false;
+  labSummary.textContent = `${passed}/${models.length} سالم · در فهرست چت`;
+  labStatus.textContent = "";
+  labTestAll.disabled = !labModels.length;
+  labTestSelected.disabled = !labModels.length;
   labLoadModels.disabled = false;
 }
 
 labTestAll.addEventListener("click", async () => {
   if (!labModels.length) {
     try { await loadLabModels(); }
-    catch (error) { labStatus.textContent = `دریافت مدل‌ها ناموفق بود: ${error.message}`; return; }
+    catch (error) { labStatus.textContent = error.message; return; }
   }
   await testLabModels(labModels);
 });
 
 labTestSelected.addEventListener("click", async () => {
   const model = labModelSelect.value;
-  if (!model) { labStatus.textContent = "ابتدا یک مدل انتخاب کن."; return; }
-  await testLabModels([model]);
+  if (model) await testLabModels([model]);
 });
 
 function switchTab(name) {
