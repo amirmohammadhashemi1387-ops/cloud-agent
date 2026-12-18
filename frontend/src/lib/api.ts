@@ -153,11 +153,12 @@ export interface BrowserResult {
 }
 
 export async function runBrowserTask(
-  c: Creds, task: string, startUrl: string | null, opts: RequestOptions = {},
+  c: Creds, task: string, startUrl: string | null,
+  thinkingLevel: "low" | "normal" | "high" = "normal", opts: RequestOptions = {},
 ): Promise<BrowserResult> {
   const res = await request(
     "/api/browser/task",
-    json({ api_key: c.apiKey, base_url: c.baseUrl || null, model: c.model, task, start_url: startUrl }),
+    json({ api_key: c.apiKey, base_url: c.baseUrl || null, model: c.model, task, start_url: startUrl, thinking_level: thinkingLevel }),
     { ...opts, secrets: [c.apiKey], timeoutMs: 210_000 },
   );
   return res.json();
