@@ -22,7 +22,7 @@ from docx import Document
 from pypdf import PdfReader
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import Response
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, BadRequestError
 from pydantic import BaseModel, Field, field_validator
 from playwright.async_api import Browser, Page, Route, async_playwright
 
@@ -676,8 +676,19 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             page = await context.new_page()
             browser_stage = "page_navigation"
 
-            if body.start_url:
-                start_url = validate_public_url(body.start_url)
+            # Always open an explicitly supplied URL before asking the model to act.
+            # Also detect a URL embedded directly in the task text.
+            requested_url = body.start_url
+            if not requested_url:
+                url_match = re.search(r"(?:https?://)?(?:www\\.)?[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(?:/[^\\s<>\"']*)?", body.task)
+                if url_match:
+                    requested_url = url_match.group(0).rstrip(".,;:!?)]}")
+                    if not requested_url.startswith(("http://", "https://")):
+                        requested_url = "https://" + requested_url
+
+            if requested_url:
+                start_url = validate_public_url(requested_url)
+                browser_stage = "page_navigation"
                 await page.goto(start_url, wait_until="domcontentloaded", timeout=25_000)
                 action_log.append(f"صفحه شروع باز شد: {page.url}")
 
@@ -707,7 +718,10 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                     "timeout": 40.0,
                     "messages": messages,
                     "tools": BROWSER_TOOLS,
-                    "tool_choice": "auto",
+                    # Require an actual browser tool call on the first model turn.
+                    # If the provider/model cannot do tool calling, the request fails
+                    # clearly instead of returning a misleading plain-text answer.
+                    "tool_choice": "required" if _step == 0 else "auto",
                     "temperature": 0.1,
                 }
                 if supports_reasoning_effort(body.base_url or "", body.model):
@@ -724,7 +738,18 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 messages.append(response_message.model_dump(exclude_none=True))
 
                 if not response_message.tool_calls:
-                    final_text = response_message.content or "مدل پاسخ متنی برنگرداند."
+                    if _step == 0:
+                        final_text = (
+                            "صفحه در مرورگر باز شد، اما مدل هیچ ابزار مرورگری را فراخوانی نکرد. "
+                            "این مدل یا ارائه‌دهنده احتمالاً از Function Calling در این حالت پشتیبانی نمی‌کند؛ "
+                            "یک مدل سازگار با ابزارها انتخاب کن."
+                            if page.url != "about:blank"
+                            else
+                            "مدل هیچ ابزار مرورگری را فراخوانی نکرد؛ بنابراین هیچ کاری در مرورگر انجام نشد. "
+                            "احتمالاً مدل یا ارائه‌دهنده از Function Calling پشتیبانی نمی‌کند."
+                        )
+                    else:
+                        final_text = response_message.content or "مدل پاسخ متنی برنگرداند."
                     break
 
                 for tool_call in response_message.tool_calls:
@@ -753,6 +778,24 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 "actions": action_log,
                 "note": "مرورگر موقتی است؛ اطلاعات ورود و کوکی‌ها پس از پایان درخواست نگه‌داری نمی‌شوند.",
             }
+    except BadRequestError as exc:
+        error_type = type(exc).__name__
+        provider_host = urlsplit(body.base_url).hostname if body.base_url else "default"
+        request.state.log_details = {
+            "stage": browser_stage,
+            "error_type": error_type,
+            "provider": (provider_host or "custom")[:120],
+            "model": body.model[:120],
+        }
+        logger.warning(
+            "Browser provider rejected tool calling request_id=%s provider=%s model=%s status=%s",
+            getattr(request.state, "request_id", "unknown"),
+            provider_host or "default", body.model[:120], getattr(exc, "status_code", None),
+        )
+        raise HTTPException(
+            status_code=422,
+            detail="این مدل یا ارائه‌دهنده درخواست ابزار مرورگر را پشتیبانی نمی‌کند. مدلی با قابلیت Function Calling انتخاب کن."
+        ) from None
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except Exception as exc:
