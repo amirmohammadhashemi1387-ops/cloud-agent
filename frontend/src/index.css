@@ -866,3 +866,9 @@ select.input option { background: var(--surface); color: var(--fg); }
 .thinking-menu { position: absolute; z-index: 140; inset-block-end: calc(100% + 7px); inset-inline-start: 0; display: grid; min-width: 124px; padding: 5px; gap: 2px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .thinking-menu-option { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 34px; padding: 0 10px; border-radius: 8px; color: var(--fg-muted); font-size: 12px; text-align: start; }
 .thinking-menu-option:hover, .thinking-menu-option.is-active { background: var(--accent-soft); color: var(--fg); }
+
+/* Keep chat toolbar geometry stable when switching models. */
+.composer-toolbar .model-picker-trigger { width: clamp(150px, 42vw, 230px); max-width: 42vw; justify-content: flex-start; }
+.composer-toolbar .thinking-menu-anchor { width: 112px; flex: 0 0 112px; }
+.composer-toolbar .thinking-trigger { width: 100%; justify-content: center; white-space: nowrap; }
+.composer-toolbar .thinking-trigger:disabled { opacity: .58; cursor: not-allowed; }
