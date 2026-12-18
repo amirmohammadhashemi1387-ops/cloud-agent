@@ -141,8 +141,10 @@ export default function Chat() {
     stick.current = true;
     setDraft("");
     const sent = await s.sendMessage(text, files, browserMode, thinkingLevel);
-    if (sent) setFiles([]);
-    input.current?.focus();
+    if (sent) {
+      setFiles([]);
+      setComposerExpanded(false);
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
