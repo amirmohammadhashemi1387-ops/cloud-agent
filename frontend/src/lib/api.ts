@@ -188,6 +188,7 @@ export function describeError(e: unknown, t: (k: MessageKey, v?: Record<string, 
   if (e.kind === "timeout") return t("err.timeout");
   if (e.kind === "aborted") return t("err.generic");
   if (e.detail === "EMPTY_REPLY") return t("prov.err.empty");
+  if (e.status === 502 && e.detail.includes("مرحله")) return e.detail;
   const cls = e.detail.match(/:\s*([A-Za-z]+(?:Error|Exception))\s*$/)?.[1];
   if (cls) {
     if (/^(Authentication|PermissionDenied)Error$/.test(cls)) return t("err.auth");
