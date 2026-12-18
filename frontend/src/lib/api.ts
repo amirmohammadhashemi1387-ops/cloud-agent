@@ -134,11 +134,14 @@ export async function sendChat(
 
 /** Low-token health probe, same payload as the original lab. */
 export async function probeModel(c: Creds, opts: RequestOptions = {}): Promise<void> {
-  const res = await request(
-    "/api/chat",
-    json({ api_key: c.apiKey, base_url: c.baseUrl || null, model: c.model, message: "OK", history: [], max_tokens: 2 }),
-    { ...opts, secrets: [c.apiKey], timeoutMs: 45_000 },
-  );
+  const form = new FormData();
+  form.append("api_key", c.apiKey);
+  form.append("base_url", c.baseUrl || "");
+  form.append("model", c.model);
+  form.append("message", "OK");
+  form.append("history", "[]");
+  form.append("max_tokens", "2");
+  const res = await request("/api/chat", { method: "POST", body: form }, { ...opts, secrets: [c.apiKey], timeoutMs: 45_000 });
   const data = await res.json();
   if (typeof data.reply !== "string" || !data.reply.trim()) throw new ApiError("http", 200, "EMPTY_REPLY");
 }
