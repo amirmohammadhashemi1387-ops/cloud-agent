@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { FieldError, Page, PageHeader } from "@/components/ui";
 import { ApiError, describeError, editFile } from "@/lib/api";
 import { providerLabel } from "@/lib/label";
-import { FILE_EXTENSIONS, MAX_FILE_BYTES } from "@/lib/providers";
+import { MAX_FILE_BYTES } from "@/lib/providers";
 import { hrefFor } from "@/lib/route";
 import { useDraft, usePersisted, useSession } from "@/store/session";
 
@@ -45,7 +45,6 @@ export default function Files() {
   const pick = (f: File | null | undefined) => {
     if (!f) return;
     setOutcome(null);
-    if (!FILE_EXTENSIONS.includes(extOf(f.name))) { setFile(null); setErrors((x) => ({ ...x, file: t("files.err.type") })); return; }
     if (f.size > MAX_FILE_BYTES) { setFile(null); setErrors((x) => ({ ...x, file: t("files.err.size") })); return; }
     setErrors((x) => ({ ...x, file: undefined }));
     setFile(f);
@@ -112,7 +111,6 @@ export default function Files() {
               <span className="hint">{t("files.formats")}</span>
               <input
                 id={`${uid}-file`} type="file" className="sr-only"
-                accept={FILE_EXTENSIONS.join(",")}
                 aria-describedby={errors.file ? `${uid}-fe` : undefined}
                 onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }}
               />
