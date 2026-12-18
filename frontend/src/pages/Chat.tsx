@@ -88,6 +88,7 @@ export default function Chat() {
   const [atBottom, setAtBottom] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [browserMode, setBrowserMode] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -229,8 +230,23 @@ export default function Chat() {
 
       <div className="px-3 pb-3 pt-1 sm:px-6" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto w-full max-w-3xl">
+          {!!files.length && (
+            <div className="composer-attachments mb-2 flex flex-wrap gap-1.5 px-1" aria-label="Attached files">
+              {files.map((file, i) => (
+                <span key={file.name + i} className="chip max-w-full" title={file.name}>
+                  <Icon name="file" size={13} />
+                  <span className="max-w-[180px] truncate">{file.name}</span>
+                  <button type="button" className="ms-1" aria-label={"Remove " + file.name} onClick={() => setFiles((current) => current.filter((_, index) => index !== i))}>
+                    <Icon name="close" size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <form
-            className="composer glass"
+            className={`composer glass ${composerExpanded ? "composer-expanded" : "composer-mini"}`}
+            onClick={() => setComposerExpanded(true)}
+            onFocusCapture={() => setComposerExpanded(true)}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             style={{ borderRadius: "var(--radius-lg)" }}
           >
@@ -256,6 +272,11 @@ export default function Chat() {
                 <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
               </div>
               <div className="flex items-center gap-2">
+                {composerExpanded && (
+                  <button type="button" className="btn btn-quiet btn-icon btn-sm" aria-label="Collapse message bar" title="Collapse message bar" onClick={(e) => { e.stopPropagation(); setComposerExpanded(false); }}>
+                    <Icon name="chevronDown" size={15} />
+                  </button>
+                )}
                 {draft.length > MAX - 2000 && (
                   <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>
                     {n(draft.length)}/{n(MAX)}
@@ -273,7 +294,6 @@ export default function Chat() {
               </div>
             </div>
           </form>
-          {!!files.length && <div className="mb-2 flex flex-wrap gap-1.5 px-1">{files.map((file, i) => <span key={file.name + i} className="chip max-w-full"><Icon name="file" size={13} /><span className="max-w-[180px] truncate">{file.name}</span><button type="button" className="ms-1" aria-label="Remove attachment" onClick={() => setFiles((current) => current.filter((_, index) => index !== i))}><Icon name="close" size={12} /></button></span>)}</div>}
           <div className="mt-2 min-h-[20px] px-1">
             {localError ? (
               <div id="chat-err">
