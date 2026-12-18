@@ -603,8 +603,35 @@ select.input option { background: var(--surface); color: var(--fg); }
   background-color: var(--accent-soft);
 }
 @media (max-width: 560px) {
-  .composer-mini textarea { min-height: 32px !important; }
-  .composer-mini .btn-icon { width: 36px; min-height: 36px; }
+  /* Keep the collapsed composer genuinely compact on phones. */
+  .composer-mini { padding: 2px 4px !important; gap: 2px !important; }
+  .composer-mini textarea {
+    min-height: 22px !important;
+    max-height: 40px !important;
+    padding: 1px 3px !important;
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+  }
+  .composer-mini > div {
+    padding: 0 2px 2px !important;
+    gap: 3px !important;
+  }
+  .composer-mini .btn,
+  .composer-mini .model-picker-trigger {
+    min-height: 24px !important;
+    height: 24px !important;
+    padding: 0 5px !important;
+    font-size: 10px !important;
+  }
+  .composer-mini .btn-icon {
+    width: 24px !important;
+    min-width: 24px !important;
+    min-height: 24px !important;
+    height: 24px !important;
+    padding: 0 !important;
+  }
+  .composer-mini .thinking-control { min-height: 22px !important; padding: 1px !important; }
+  .composer-mini .thinking-option { min-height: 19px !important; padding-inline: 4px !important; font-size: 9px !important; }
 }
 
 
