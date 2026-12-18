@@ -49,13 +49,16 @@
         <label for="baseUrl">Base URL</label>
         <input id="baseUrl" type="url" dir="ltr" value="https://api.openai.com/v1" autocomplete="off" />
 
-        <label for="model">نام مدل</label>
-        <div class="model-row">
-          <input id="model" type="text" dir="ltr" value="gpt-4o-mini" list="modelOptions" autocomplete="off" />
-          <datalist id="modelOptions"></datalist>
-          <button id="loadModels" class="secondary-button" type="button">دریافت مدل‌ها</button>
+        <label for="modelSelect">انتخاب مدل</label>
+        <div class="model-picker">
+          <select id="modelSelect" aria-describedby="modelStatus">
+            <option value="">ابتدا فهرست مدل‌ها را دریافت کن</option>
+          </select>
+          <button id="loadModels" class="secondary-button" type="button">بارگذاری مدل‌ها</button>
         </div>
-        <p id="modelStatus" class="field-hint" aria-live="polite">نام مدل را می‌توانی دستی وارد کنی یا فهرست مدل‌ها را دریافت کنی.</p>
+        <label for="modelManual" class="manual-model-label">یا نام مدل را دستی وارد کن</label>
+        <input id="modelManual" type="text" dir="ltr" placeholder="مثلاً gpt-4o-mini" autocomplete="off" />
+        <p id="modelStatus" class="field-hint" aria-live="polite">برای نمایش گزینه‌ها، API Key را وارد و روی «بارگذاری مدل‌ها» بزن.</p>
 
         <label for="apiKey">API Key</label>
         <input id="apiKey" type="password" dir="ltr" placeholder="کلید API را وارد کن" autocomplete="off" />
