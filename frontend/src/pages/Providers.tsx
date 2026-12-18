@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useI18n } from "@/i18n";
 import { Lottie } from "@/anim/Lottie";
@@ -48,6 +48,24 @@ export default function Providers() {
   const [manual, setManual] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
   const [detect, setDetect] = useState<{ forProvider: ProviderId; result: DetectResult; name?: string } | null>(null);
+  const [providerMenuOpen, setProviderMenuOpen] = useState(false);
+  const providerMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!providerMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!providerMenuRef.current?.contains(event.target as Node)) setProviderMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProviderMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [providerMenuOpen]);
 
   // Per-provider view state resets when switching providers.
   useEffect(() => {
@@ -104,28 +122,66 @@ export default function Providers() {
         <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
           {/* Responsive provider switcher */}
           <div data-reveal className="min-w-0">
-            <div className="provider-switcher-mobile lg:hidden">
+            <div className="provider-select-mobile lg:hidden" ref={providerMenuRef}>
               <div className="label mb-2">{t("prov.select")}</div>
-              <nav className="provider-switcher-track" aria-label={t("prov.services")}>
-                {PROVIDERS.map((p) => {
-                  const sl = state.providers[p.id];
-                  const current = p.id === pid;
-                  const healthy = healthyCount(p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={current ? "provider-switcher-chip is-active" : "provider-switcher-chip"}
-                      aria-current={current ? "true" : undefined}
-                      onClick={() => s.selectProvider(p.id)}
-                    >
-                      <span className="provider-mark">{providerLabel(p.id, t).slice(0, 2).toUpperCase()}</span>
-                      <span>{providerLabel(p.id, t)}</span>
-                      <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
-                    </button>
-                  );
-                })}
-              </nav>
+              <button
+                type="button"
+                className="provider-select-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={providerMenuOpen}
+                aria-controls={`${uid}-provider-menu`}
+                onClick={() => setProviderMenuOpen((open) => !open)}
+              >
+                <span className="provider-mark provider-select-mark">{providerLabel(pid, t).slice(0, 2).toUpperCase()}</span>
+                <span className="min-w-0 flex-1 text-start">
+                  <span className="block truncate text-[14px] font-semibold">{providerLabel(pid, t)}</span>
+                  <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
+                    {slot.apiKey.trim() ? (healthyCount(pid) ? t("prov.summary", { ok: n(healthyCount(pid)), total: n(slot.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
+                  </span>
+                </span>
+                <span className="dot" data-tone={healthyCount(pid) ? "ok" : undefined} style={slot.apiKey.trim() && !healthyCount(pid) ? { background: "var(--warn)" } : undefined} />
+                <Icon name="chevronDown" size={17} className={providerMenuOpen ? "provider-select-chevron is-open" : "provider-select-chevron"} />
+              </button>
+              <AnimatePresence>
+                {providerMenuOpen && (
+                  <motion.div
+                    id={`${uid}-provider-menu`}
+                    className="provider-select-menu"
+                    role="listbox"
+                    aria-label={t("prov.services")}
+                    initial={{ opacity: 0, y: -6, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.985 }}
+                    transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+                  >
+                    {PROVIDERS.map((p) => {
+                      const sl = state.providers[p.id];
+                      const current = p.id === pid;
+                      const healthy = healthyCount(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          role="option"
+                          aria-selected={current}
+                          className={current ? "provider-select-option is-active" : "provider-select-option"}
+                          onClick={() => { s.selectProvider(p.id); setProviderMenuOpen(false); }}
+                        >
+                          <span className="provider-mark">{providerLabel(p.id, t).slice(0, 2).toUpperCase()}</span>
+                          <span className="min-w-0 flex-1 text-start">
+                            <span className="block truncate text-[13px] font-semibold">{providerLabel(p.id, t)}</span>
+                            <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
+                              {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
+                            </span>
+                          </span>
+                          <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
+                          {current && <Icon name="check" size={17} className="provider-select-check" />}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
             <nav className="provider-switcher-desktop hidden lg:block" aria-label={t("prov.services")}>
               <div className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[.12em]" style={{ color: "var(--fg-subtle)" }}>
@@ -171,25 +227,30 @@ export default function Providers() {
               </div>
 
               <div className="grid gap-4">
-                <div className="field">
-                  <label className="label" htmlFor={urlId}>{t("prov.baseUrl")}</label>
-                  {pid === "custom" ? (
-                    <input
-                      id={urlId} className="input mono" dir="ltr" type="url" inputMode="url" autoComplete="off" spellCheck={false}
-                      placeholder="https://api.example.com/v1"
-                      value={slot.baseUrl}
-                      aria-invalid={!!baseErr}
-                      aria-describedby={baseErr ? `${urlId}-e` : undefined}
-                      onChange={(e) => s.setBaseUrl(pid, e.target.value)}
-                    />
-                  ) : (
-                    <>
-                      <input id={urlId} className="input mono" dir="ltr" readOnly value={preset.baseUrl} aria-describedby={`${urlId}-h`} />
-                      <p id={`${urlId}-h`} className="hint">{t("prov.baseUrlLocked")}</p>
-                    </>
+                <AnimatePresence initial={false}>
+                  {pid === "custom" && (
+                    <motion.div
+                      key="custom-base-url"
+                      className="field"
+                      initial={{ opacity: 0, height: 0, y: -6 }}
+                      animate={{ opacity: 1, height: "auto", y: 0 }}
+                      exit={{ opacity: 0, height: 0, y: -6 }}
+                      transition={{ duration: 0.18 }}
+                      style={{ overflow: "hidden" }}
+                    >
+                      <label className="label" htmlFor={urlId}>{t("prov.baseUrl")}</label>
+                      <input
+                        id={urlId} className="input mono" dir="ltr" type="url" inputMode="url" autoComplete="off" spellCheck={false}
+                        placeholder="https://api.example.com/v1"
+                        value={slot.baseUrl}
+                        aria-invalid={!!baseErr}
+                        aria-describedby={baseErr ? `${urlId}-e` : undefined}
+                        onChange={(e) => s.setBaseUrl(pid, e.target.value)}
+                      />
+                      <FieldError id={`${urlId}-e`}>{baseErr && describeError(baseErr, t)}</FieldError>
+                    </motion.div>
                   )}
-                  <FieldError id={`${urlId}-e`}>{baseErr && describeError(baseErr, t)}</FieldError>
-                </div>
+                </AnimatePresence>
 
                 <div className="field">
                   <label className="label" htmlFor={keyId}>{t("prov.apiKey")}</label>
