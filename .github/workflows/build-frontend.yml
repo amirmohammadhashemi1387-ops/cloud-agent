@@ -1,0 +1,57 @@
+name: Build and publish Cloud Agent frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/build-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-cloud-agent-frontend
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Type-check and build
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Publish single-file frontend asset
+        run: |
+          test -s frontend/dist/index.html
+          cp frontend/dist/index.html web/index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/index.html
+          if git diff --cached --quiet; then
+            echo "Frontend asset is already up to date."
+          else
+            git commit -m "Build Cloud Agent frontend"
+            git push origin HEAD:main
+          fi
