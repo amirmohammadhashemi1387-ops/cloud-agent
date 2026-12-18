@@ -93,7 +93,10 @@ export default function Providers() {
   const baseErr = loadErr instanceof KeyError && loadErr.key !== "prov.err.key" ? loadErr : null;
   const actionErr = loadErr && !keyErr && !baseErr ? loadErr : null;
 
-  const healthyCount = (id: ProviderId) => Object.values(state.providers[id].results).filter((r) => r.state === "ok").length;
+  const healthyCount = (id: ProviderId) => {
+    const models = state.providers[id].models.filter(isChatCompatibleModel);
+    return models.filter((model) => state.providers[id].results[model]?.state === "ok").length;
+  };
 
   const onDetect = async () => {
     const r = s.detectKey(pid);
@@ -169,7 +172,7 @@ export default function Providers() {
                           <span className="min-w-0 flex-1 text-start">
                             <span className="block truncate text-[13px] font-semibold">{providerLabel(p.id, t)}</span>
                             <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
-                              {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
+                              {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.filter(isChatCompatibleModel).length) }) : t("prov.keySet")) : t("prov.keyMissing")}
                             </span>
                           </span>
                           <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
@@ -202,7 +205,7 @@ export default function Providers() {
                         <span className="min-w-0 flex-1 text-start">
                           <span className="block truncate text-[13px] font-semibold">{providerLabel(p.id, t)}</span>
                           <span className="mt-0.5 block text-[11px]" style={{ color: "var(--fg-subtle)" }}>
-                            {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.length) }) : t("prov.keySet")) : t("prov.keyMissing")}
+                            {sl.apiKey.trim() ? (healthy ? t("prov.summary", { ok: n(healthy), total: n(sl.models.filter(isChatCompatibleModel).length) }) : t("prov.keySet")) : t("prov.keyMissing")}
                           </span>
                         </span>
                         <span className="dot" data-tone={healthy ? "ok" : undefined} style={sl.apiKey.trim() && !healthy ? { background: "var(--warn)" } : undefined} />
@@ -305,7 +308,7 @@ export default function Providers() {
                     </button>
                   )}
                   <span role="status" aria-live="polite" className="hint">
-                    {!slot.loading && !loadErr && slot.loadedAt && chatModels.length > 0 && t("prov.loaded", { n: n(slot.models.length) })}
+                    {!slot.loading && !loadErr && slot.loadedAt && chatModels.length > 0 && t("prov.loaded", { n: n(chatModels.length) })}
                     {!slot.loading && !loadErr && slot.loadedAt && chatModels.length === 0 && t("prov.noModels")}
                   </span>
                 </div>
@@ -343,7 +346,7 @@ export default function Providers() {
 
                   {testedCount > 0 && !testing && (
                     <span className="chip" data-tone={okCount ? "ok" : "bad"} role="status">
-                      {t("prov.summary", { ok: n(okCount), total: n(slot.models.length) })}
+                      {t("prov.summary", { ok: n(okCount), total: n(chatModels.length) })}
                     </span>
                   )}
                 </div>
