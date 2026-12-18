@@ -2,6 +2,9 @@ name = "cloud-agent-starter"
 main = "cloudflare/worker.js"
 compatibility_date = "2026-12-18"
 
+[vars]
+AGENT_API_URL = "https://cloud-agent-production-cfc3d47f.up.railway.app"
+
 [assets]
 directory = "./web"
 binding = "ASSETS"
