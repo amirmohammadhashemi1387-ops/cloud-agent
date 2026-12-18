@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from docx import Document
+from pypdf import PdfReader
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from openai import AsyncOpenAI
@@ -193,11 +194,23 @@ async def chat(
             })
             content_parts.append({"type": "text", "text": f"تصویر پیوست‌شده: {filename}"})
             continue
-        try:
-            decoded = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            decoded = ""
-        if decoded and ("text/" in mime or mime in {"application/json", "application/xml"} or Path(filename).suffix.lower() in TEXT_EXTENSIONS):
+        suffix = Path(filename).suffix.lower()
+        if suffix == ".pdf":
+            try:
+                decoded = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages)
+            except Exception:
+                decoded = ""
+        elif suffix == ".docx":
+            try:
+                decoded = extract_docx_text(raw)
+            except Exception:
+                decoded = ""
+        else:
+            try:
+                decoded = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                decoded = ""
+        if decoded and (suffix in {".pdf", ".docx"} or "text/" in mime or mime in {"application/json", "application/xml"} or suffix in TEXT_EXTENSIONS):
             content_parts.append({"type": "text", "text": f"محتوای فایل {filename}:\n{decoded[:MAX_DOCUMENT_CHARS]}"})
         else:
             content_parts.append({
@@ -307,10 +320,12 @@ async def edit_file(
     try:
         if extension == ".docx":
             original_text = extract_docx_text(raw)
+        elif extension == ".pdf":
+            original_text = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages)
         else:
             original_text = raw.decode("utf-8-sig")
     except Exception:
-        raise HTTPException(status_code=415, detail="فایل دریافت شد، اما محتوای باینری این قالب هنوز قابل ویرایش نیست؛ فایل متنی UTF-8 یا DOCX را امتحان کن.") from None
+        raise HTTPException(status_code=415, detail="فایل دریافت شد، اما محتوای این قالب هنوز قابل استخراج نیست؛ فایل متنی UTF-8، PDF یا DOCX را امتحان کن.") from None
 
     if len(original_text) > MAX_DOCUMENT_CHARS:
         raise HTTPException(status_code=413, detail="متن فایل برای نسخه اولیه بیش از حد طولانی است.")
@@ -356,11 +371,13 @@ async def edit_file(
     if extension == ".docx":
         output_bytes = make_docx(revised)
         media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        output_extension = ".docx"
     else:
         output_bytes = revised.encode("utf-8")
         media_type = "text/plain; charset=utf-8"
+        output_extension = ".txt" if extension == ".pdf" else extension
 
-    output_name = f"{Path(filename).stem}-edited{extension}"
+    output_name = f"{Path(filename).stem}-edited{output_extension}"
     safe_ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", output_name) or f"edited{extension}"
     return Response(
         content=output_bytes,
