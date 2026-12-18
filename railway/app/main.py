@@ -156,6 +156,7 @@ async def chat(
     model: str = Form(default="gpt-4o-mini", min_length=1, max_length=120),
     message: str = Form(default="", max_length=12_000),
     history: str = Form(default="[]"),
+    max_tokens: int = Form(default=1024, ge=1, le=4096),
     files: list[UploadFile] = File(default=[]),
     _: None = Depends(require_internal_auth),
 ) -> dict[str, str]:
@@ -224,7 +225,7 @@ async def chat(
             model=model,
             messages=messages,
             temperature=0.3,
-            max_tokens=1024,
+            max_tokens=max_tokens,
         )
         answer_content = completion.choices[0].message.content
         if isinstance(answer_content, list):
