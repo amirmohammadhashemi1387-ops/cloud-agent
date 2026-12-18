@@ -10,7 +10,6 @@ import { useRoute } from "@/lib/route";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
 import Providers from "@/pages/Providers";
-import Browser from "@/pages/Browser";
 import Files from "@/pages/Files";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
@@ -29,7 +28,6 @@ function Router() {
       {route === "home" && <Home />}
       {route === "chat" && <Chat />}
       {route === "providers" && <Providers />}
-      {route === "browser" && <Browser />}
       {route === "files" && <Files />}
       {route === "settings" && <Settings />}
       {route === "notfound" && <NotFound />}

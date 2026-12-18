@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import ipaddress
 import json
 import os
@@ -13,6 +14,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from docx import Document
+from pypdf import PdfReader
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from openai import AsyncOpenAI
@@ -149,9 +151,75 @@ async def list_models(body: ModelsRequest, _: None = Depends(require_internal_au
 
 
 @app.post("/api/chat")
-async def chat(body: ChatRequest, _: None = Depends(require_internal_auth)) -> dict[str, str]:
-    client = get_ai_client(body.api_key, body.base_url)
-    messages: list[dict[str, str]] = [
+async def chat(
+    api_key: str = Form(..., min_length=1, max_length=500),
+    base_url: str = Form(default="", max_length=500),
+    model: str = Form(default="gpt-4o-mini", min_length=1, max_length=120),
+    message: str = Form(default="", max_length=12_000),
+    history: str = Form(default="[]"),
+    max_tokens: int = Form(default=1024, ge=1, le=4096),
+    files: list[UploadFile] = File(default=[]),
+    _: None = Depends(require_internal_auth),
+) -> dict[str, str]:
+    if not message.strip() and not files:
+        raise HTTPException(status_code=400, detail="پیام یا حداقل یک فایل ارسال کن.")
+    try:
+        history_items = json.loads(history or "[]")
+        if not isinstance(history_items, list):
+            raise ValueError
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=400, detail="ساختار تاریخچه گفتگو معتبر نیست.") from None
+
+    clean_history: list[dict[str, str]] = []
+    for item in history_items[-20:]:
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
+            clean_history.append({"role": item["role"], "content": item["content"][:8_000]})
+
+    content_parts: list[dict[str, Any]] = [{"type": "text", "text": message or "لطفاً فایل پیوست‌شده را بررسی کن."}]
+    total_bytes = 0
+    for uploaded in files:
+        filename = Path(uploaded.filename or "attachment").name
+        raw = await uploaded.read(MAX_UPLOAD_BYTES + 1)
+        total_bytes += len(raw)
+        if total_bytes > 20 * 1024 * 1024 or len(raw) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="حجم هر فایل حداکثر ۱۰ مگابایت و مجموع فایل‌ها حداکثر ۲۰ مگابایت است.")
+        if not raw:
+            continue
+        mime = (uploaded.content_type or "application/octet-stream").lower()
+        if mime.startswith("image/") and mime in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+            encoded = base64.b64encode(raw).decode("ascii")
+            content_parts.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime};base64,{encoded}", "detail": "auto"},
+            })
+            content_parts.append({"type": "text", "text": f"تصویر پیوست‌شده: {filename}"})
+            continue
+        suffix = Path(filename).suffix.lower()
+        if suffix == ".pdf":
+            try:
+                decoded = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages)
+            except Exception:
+                decoded = ""
+        elif suffix == ".docx":
+            try:
+                decoded = extract_docx_text(raw)
+            except Exception:
+                decoded = ""
+        else:
+            try:
+                decoded = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                decoded = ""
+        if decoded and (suffix in {".pdf", ".docx"} or "text/" in mime or mime in {"application/json", "application/xml"} or suffix in TEXT_EXTENSIONS):
+            content_parts.append({"type": "text", "text": f"محتوای فایل {filename}:\n{decoded[:MAX_DOCUMENT_CHARS]}"})
+        else:
+            content_parts.append({
+                "type": "text",
+                "text": f"فایل «{filename}» با نوع {mime} پیوست شده است، اما این درگاه چت فقط تصویر و متن UTF-8 را مستقیماً به مدل می‌فرستد؛ محتوای باینری این فایل برای مدل قابل خواندن نیست.",
+            })
+
+    client = get_ai_client(api_key, base_url or None)
+    messages: list[dict[str, Any]] = [
         {
             "role": "system",
             "content": (
@@ -162,25 +230,37 @@ async def chat(body: ChatRequest, _: None = Depends(require_internal_auth)) -> d
             ),
         }
     ]
-    messages.extend(body.history)
-    messages.append({"role": "user", "content": body.message})
+    messages.extend(clean_history)
+    messages.append({"role": "user", "content": content_parts})
 
     try:
         completion = await client.chat.completions.create(
-            model=body.model,
+            model=model,
             messages=messages,
             temperature=0.3,
-            max_tokens=body.max_tokens,
+            max_tokens=max_tokens,
         )
-        answer = completion.choices[0].message.content or "پاسخی از مدل دریافت نشد."
+        answer_content = completion.choices[0].message.content
+        if isinstance(answer_content, list):
+            chunks: list[str] = []
+            for part in answer_content:
+                if hasattr(part, "model_dump"):
+                    part = part.model_dump()
+                if isinstance(part, dict) and part.get("type") == "text":
+                    chunks.append(str(part.get("text", "")))
+                elif isinstance(part, dict) and part.get("type") == "image_url":
+                    image_url = (part.get("image_url") or {}).get("url", "")
+                    if isinstance(image_url, str) and image_url.startswith(("https://", "http://", "data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,", "data:image/gif;base64,")):
+                        chunks.append(f"![Generated image]({image_url})")
+            answer = "\n\n".join(chunk for chunk in chunks if chunk)
+        else:
+            answer = answer_content or "پاسخی از مدل دریافت نشد."
         return {"reply": answer}
     except Exception as exc:
-        # Log only the exception class; never log request bodies or provider credentials.
         print(f"Provider chat request failed: {type(exc).__name__}", flush=True)
         raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {type(exc).__name__}") from None
     finally:
         await client.close()
-
 
 TEXT_EXTENSIONS = {
     ".txt", ".md", ".json", ".csv", ".py", ".js", ".ts", ".jsx", ".tsx",
@@ -233,12 +313,6 @@ async def edit_file(
 ) -> Response:
     filename = Path(file.filename or "uploaded-file.txt").name
     extension = Path(filename).suffix.lower()
-    if extension not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(
-            status_code=415,
-            detail="نسخه فعلی از فایل‌های متنی، کد و DOCX پشتیبانی می‌کند. PDF و Excel در مرحله بعد اضافه می‌شوند.",
-        )
-
     raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="حداکثر حجم فایل در نسخه فعلی ۱۰ مگابایت است.")
@@ -248,10 +322,12 @@ async def edit_file(
     try:
         if extension == ".docx":
             original_text = extract_docx_text(raw)
+        elif extension == ".pdf":
+            original_text = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages)
         else:
             original_text = raw.decode("utf-8-sig")
     except Exception:
-        raise HTTPException(status_code=400, detail="خواندن فایل ممکن نشد؛ برای فایل متنی از UTF-8 استفاده کن.") from None
+        raise HTTPException(status_code=415, detail="فایل دریافت شد، اما محتوای این قالب هنوز قابل استخراج نیست؛ فایل متنی UTF-8، PDF یا DOCX را امتحان کن.") from None
 
     if len(original_text) > MAX_DOCUMENT_CHARS:
         raise HTTPException(status_code=413, detail="متن فایل برای نسخه اولیه بیش از حد طولانی است.")
@@ -297,11 +373,13 @@ async def edit_file(
     if extension == ".docx":
         output_bytes = make_docx(revised)
         media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        output_extension = ".docx"
     else:
         output_bytes = revised.encode("utf-8")
         media_type = "text/plain; charset=utf-8"
+        output_extension = ".txt" if extension == ".pdf" else extension
 
-    output_name = f"{Path(filename).stem}-edited{extension}"
+    output_name = f"{Path(filename).stem}-edited{output_extension}"
     safe_ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", output_name) or f"edited{extension}"
     return Response(
         content=output_bytes,

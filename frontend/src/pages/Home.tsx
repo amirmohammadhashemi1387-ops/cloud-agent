@@ -35,7 +35,6 @@ function Count({ value }: { value: number }) {
 const QUICK: Array<{ route: RouteId; icon: IconName; title: MessageKey; desc: MessageKey }> = [
   { route: "chat", icon: "chat", title: "nav.chat", desc: "home.quick.chat" },
   { route: "providers", icon: "plug", title: "nav.providers", desc: "home.quick.providers" },
-  { route: "browser", icon: "globe", title: "nav.browser", desc: "home.quick.browser" },
   { route: "files", icon: "file", title: "nav.files", desc: "home.quick.files" },
 ];
 

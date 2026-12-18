@@ -11,7 +11,6 @@ export const NAV: Record<RouteId, { icon: IconName; label: MessageKey }> = {
   home: { icon: "home", label: "nav.home" },
   chat: { icon: "chat", label: "nav.chat" },
   providers: { icon: "plug", label: "nav.providers" },
-  browser: { icon: "globe", label: "nav.browser" },
   files: { icon: "file", label: "nav.files" },
   settings: { icon: "settings", label: "nav.settings" },
 };
@@ -161,7 +160,7 @@ export function Shell({ route, title, children }: { route: RouteId | "notfound";
           <ThemeMenu />
         </header>
 
-        <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <main id="main" ref={main} tabIndex={-1} className="min-w-0 w-full max-w-full flex-1 overflow-x-clip outline-none">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={route}

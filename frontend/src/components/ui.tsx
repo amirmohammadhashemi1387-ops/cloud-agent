@@ -25,7 +25,7 @@ export function FieldError({ id, children }: { id: string; children?: ReactNode 
 
 export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
-    <div className={`mx-auto w-full px-4 py-6 sm:px-6 sm:py-8 ${wide ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>
+    <div className={`mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 py-6 sm:px-6 sm:py-8 ${wide ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>
   );
 }
 
