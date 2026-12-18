@@ -1,0 +1,205 @@
+const $ = (selector) => document.querySelector(selector);
+const state = { history: [], busy: false };
+
+const providerDefaults = {
+  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
+  custom: { baseUrl: "https://your-provider.example/v1", model: "your-model-name" },
+};
+
+function credentials() {
+  const apiKey = $("#apiKey").value.trim();
+  const baseUrl = $("#baseUrl").value.trim();
+  const model = $("#model").value.trim();
+  if (!apiKey) throw new Error("ابتدا API Key را در پنل کناری وارد کن.");
+  if (!model) throw new Error("نام مدل را وارد کن.");
+  return { api_key: apiKey, base_url: baseUrl || null, model };
+}
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(path, { ...options, cache: "no-store" });
+  if (!response.ok) {
+    let message = `درخواست ناموفق بود (${response.status}).`;
+    try {
+      const payload = await response.json();
+      message = payload.detail || payload.error || message;
+    } catch { /* keep fallback */ }
+    throw new Error(message);
+  }
+  return response;
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
+  document.querySelectorAll(".tab-panel").forEach((panel) => {
+    const active = panel.id === `${name}Panel`;
+    panel.hidden = !active;
+    panel.classList.toggle("active", active);
+  });
+}
+
+document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
+
+$("#provider").addEventListener("change", (event) => {
+  const config = providerDefaults[event.target.value];
+  $("#baseUrl").value = config.baseUrl;
+  $("#model").value = config.model;
+});
+
+function appendMessage(role, content) {
+  const container = $("#chatMessages");
+  const welcome = container.querySelector(".welcome-card");
+  if (welcome) welcome.remove();
+  const message = document.createElement("div");
+  message.className = `message ${role}`;
+  const label = document.createElement("span");
+  label.className = "message-label";
+  label.textContent = role === "user" ? "شما" : "Agent";
+  const body = document.createElement("div");
+  body.textContent = content;
+  message.append(label, body);
+  container.append(message);
+  container.scrollTop = container.scrollHeight;
+}
+
+function setBusy(button, busy, busyText = "در حال اجرا...") {
+  if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
+  button.disabled = busy;
+  button.textContent = busy ? busyText : button.dataset.originalText;
+}
+
+$("#chatForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (state.busy) return;
+  const message = $("#chatInput").value.trim();
+  if (!message) return;
+  const button = $("#chatSend");
+  try {
+    const auth = credentials();
+    state.busy = true;
+    setBusy(button, true, "…");
+    appendMessage("user", message);
+    $("#chatInput").value = "";
+    const response = await apiRequest("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...auth, message, history: state.history }),
+    });
+    const result = await response.json();
+    appendMessage("assistant", result.reply || "پاسخی دریافت نشد.");
+    state.history.push({ role: "user", content: message }, { role: "assistant", content: result.reply || "" });
+    state.history = state.history.slice(-20);
+  } catch (error) {
+    appendMessage("assistant", `خطا: ${error.message}`);
+  } finally {
+    state.busy = false;
+    setBusy(button, false);
+    $("#chatInput").focus();
+  }
+});
+
+$("#clearChat").addEventListener("click", () => {
+  state.history = [];
+  $("#chatMessages").replaceChildren();
+  const welcome = document.createElement("div");
+  welcome.className = "welcome-card";
+  welcome.innerHTML = '<div class="welcome-icon">✦</div><h3>گفتگوی جدید</h3><p>پیام جدیدت رو بنویس.</p>';
+  $("#chatMessages").append(welcome);
+});
+
+document.querySelectorAll(".suggestion").forEach((button) => {
+  button.addEventListener("click", () => {
+    $("#chatInput").value = button.dataset.prompt;
+    $("#chatInput").focus();
+  });
+});
+
+function showResult(element, title, body, isError = false) {
+  element.hidden = false;
+  element.classList.toggle("error", isError);
+  element.replaceChildren();
+  const heading = document.createElement("div");
+  heading.className = "result-title";
+  heading.textContent = title;
+  const content = document.createElement("div");
+  content.textContent = body;
+  element.append(heading, content);
+}
+
+$("#browserForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("#browserRun");
+  const resultElement = $("#browserResult");
+  try {
+    const auth = credentials();
+    const task = $("#browserTask").value.trim();
+    const startUrl = $("#startUrl").value.trim();
+    if (!task) throw new Error("وظیفه را توضیح بده.");
+    setBusy(button, true);
+    resultElement.hidden = true;
+    const response = await apiRequest("/api/browser/task", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...auth, task, start_url: startUrl || null }),
+    });
+    const result = await response.json();
+    const details = [
+      result.reply || "پاسخی دریافت نشد.",
+      result.page_title ? `عنوان صفحه: ${result.page_title}` : "",
+      result.current_url ? `آدرس فعلی: ${result.current_url}` : "",
+      result.actions?.length ? `مراحل انجام‌شده:\n- ${result.actions.join("\n- ")}` : "",
+      result.note || "",
+    ].filter(Boolean).join("\n\n");
+    showResult(resultElement, "نتیجه مرورگر", details);
+  } catch (error) {
+    showResult(resultElement, "خطا", error.message, true);
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+$("#fileInput").addEventListener("change", () => {
+  const file = $("#fileInput").files[0];
+  $("#fileMeta").textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB` : "فایلی انتخاب نشده است.";
+});
+
+$("#fileForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("#fileRun");
+  const resultElement = $("#fileResult");
+  try {
+    const auth = credentials();
+    const file = $("#fileInput").files[0];
+    const instruction = $("#fileInstruction").value.trim();
+    if (!file) throw new Error("ابتدا یک فایل انتخاب کن.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("حجم فایل باید کمتر از ۱۰ مگابایت باشد.");
+    if (!instruction) throw new Error("دستور ویرایش را بنویس.");
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("instruction", instruction);
+    formData.append("api_key", auth.api_key);
+    formData.append("base_url", auth.base_url || "");
+    formData.append("model", auth.model);
+    setBusy(button, true);
+    resultElement.hidden = true;
+    const response = await apiRequest("/api/files/edit", { method: "POST", body: formData });
+    const blob = await response.blob();
+    const disposition = response.headers.get("content-disposition") || "";
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+    const asciiName = disposition.match(/filename="([^"]+)"/i)?.[1];
+    let filename = encodedName ? decodeURIComponent(encodedName) : (asciiName || "edited-file");
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+    showResult(resultElement, "فایل آماده شد", `فایل ویرایش‌شده دانلود شد: ${filename}\nقبل از استفاده، نتیجه را بررسی کن.`);
+  } catch (error) {
+    showResult(resultElement, "خطا", error.message, true);
+  } finally {
+    setBusy(button, false);
+  }
+});
