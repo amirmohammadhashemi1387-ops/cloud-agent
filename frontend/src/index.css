@@ -580,8 +580,8 @@ select.input option { background: var(--surface); color: var(--fg); }
   box-shadow: var(--shadow);
 }
 .composer-expanded textarea {
-  min-height: 52px;
-  max-height: 220px;
+  min-height: 42px;
+  max-height: 112px;
 }
 .composer-attachments .chip {
   min-height: 22px;
@@ -857,3 +857,12 @@ select.input option { background: var(--surface); color: var(--fg); }
   .provider-select-chevron,
   .provider-select-option { transition: none; }
 }
+
+.composer-toolbar { width: 100%; }
+.composer-expanded { gap: 5px; padding: 7px; }
+.composer-expanded textarea { min-height: 42px; max-height: 112px; }
+.thinking-menu-anchor { position: relative; display: inline-flex; }
+.thinking-trigger { min-height: 30px; gap: 5px; }
+.thinking-menu { position: absolute; z-index: 140; inset-block-end: calc(100% + 7px); inset-inline-start: 0; display: grid; min-width: 124px; padding: 5px; gap: 2px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.thinking-menu-option { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 34px; padding: 0 10px; border-radius: 8px; color: var(--fg-muted); font-size: 12px; text-align: start; }
+.thinking-menu-option:hover, .thinking-menu-option.is-active { background: var(--accent-soft); color: var(--fg); }
