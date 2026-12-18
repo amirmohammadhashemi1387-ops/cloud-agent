@@ -204,7 +204,7 @@ def supports_reasoning_effort(base_url: str, model: str) -> bool:
     host = (urlsplit(base_url).hostname or "api.openai.com").lower()
     model_id = model.strip().lower()
     if host == "api.openai.com":
-        return model_id.startswith(("o1-", "o3-", "o4-", "gpt-5"))
+        return model_id in {"o1", "o3", "o4"} or model_id.startswith(("o1-", "o3-", "o4-", "gpt-5"))
     if host == "api.groq.com":
         return model_id in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
     return False
@@ -313,6 +313,11 @@ async def chat(
         }
         if supports_reasoning_effort(base_url, model):
             completion_args["reasoning_effort"] = "medium" if thinking_level == "normal" else thinking_level
+            if (urlsplit(base_url).hostname or "api.openai.com").lower() == "api.openai.com":
+                # OpenAI reasoning models use completion-token limits and do not accept temperature.
+                completion_args.pop("temperature", None)
+                completion_args.pop("max_tokens", None)
+                completion_args["max_completion_tokens"] = max_tokens
         completion = await client.chat.completions.create(**completion_args)
         logger.info("Chat provider request completed in %.2fs", time.monotonic() - request_started)
         answer_content = completion.choices[0].message.content
