@@ -532,3 +532,54 @@ select.input option { background: var(--surface); color: var(--fg); }
 .cv-auto { content-visibility: auto; contain-intrinsic-size: auto 120px; }
 
 }
+
+
+/* Compact chat composer: expand on interaction, keep attachments above it. */
+.composer-mini {
+  padding: 5px 8px;
+  gap: 6px;
+  transition: padding .18s ease, box-shadow .18s ease;
+}
+.composer-mini textarea {
+  min-height: 34px !important;
+  max-height: 72px !important;
+  padding-block: 5px !important;
+  font-size: 14px;
+}
+.composer-mini > div {
+  padding-top: 2px !important;
+  padding-bottom: 3px !important;
+}
+.composer-expanded {
+  padding: 9px;
+  gap: 8px;
+  box-shadow: var(--shadow);
+}
+.composer-expanded textarea {
+  min-height: 52px;
+  max-height: 220px;
+}
+.composer-attachments .chip {
+  min-height: 22px;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+.model-picker-trigger,
+.model-provider-select {
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  border-color: var(--line-strong);
+  background-color: var(--surface-2);
+  color: var(--fg);
+  font-size: 12.5px;
+  box-shadow: none;
+}
+.model-picker-trigger:hover,
+.model-provider-select:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+@media (max-width: 560px) {
+  .composer-mini textarea { min-height: 32px !important; }
+  .composer-mini .btn-icon { width: 36px; min-height: 36px; }
+}

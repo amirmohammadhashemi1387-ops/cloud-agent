@@ -28,7 +28,7 @@ export function ModelPicker() {
       placement="top"
       align="start"
       triggerLabel={`${t("chat.model")}: ${active ? `${providerLabel(active.providerId, t)} ${active.model}` : t("chat.modelNone")}`}
-      triggerClassName="btn btn-sm min-w-0 max-w-[62vw] sm:max-w-[320px]"
+      triggerClassName="btn btn-sm model-picker-trigger min-w-0 max-w-[62vw] sm:max-w-[320px]"
       panelClassName="w-[min(92vw,360px)]"
       trigger={
         <>

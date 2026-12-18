@@ -104,7 +104,7 @@ export default function Providers() {
           <div data-reveal>
             <div className="field lg:hidden">
               <label className="label" htmlFor={`${uid}-sel`}>{t("prov.select")}</label>
-              <select id={`${uid}-sel`} className="input" value={pid} onChange={(e) => s.selectProvider(e.target.value as ProviderId)}>
+              <select id={`${uid}-sel`} className="input model-provider-select" value={pid} onChange={(e) => s.selectProvider(e.target.value as ProviderId)}>
                 {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{providerLabel(p.id, t)}</option>)}
               </select>
             </div>

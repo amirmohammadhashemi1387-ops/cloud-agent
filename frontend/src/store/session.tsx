@@ -269,7 +269,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       chatBusy: true,
       messages: [
         ...s.messages.filter((m) => m.id !== userMsgId).concat([]),
-        { id: userMsgId, role: "user", content: text, state: "pending", files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })) },
+        { id: userMsgId, role: "user", content: text, state: "done", files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })) },
         { id: assistantId, role: "assistant", content: "", state: "pending", model: active?.model },
       ],
     }));
