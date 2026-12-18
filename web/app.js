@@ -16,7 +16,7 @@ const providerDefaults = {
 function credentials() {
   const apiKey = $("#apiKey").value.trim();
   const baseUrl = $("#baseUrl").value.trim();
-  const model = $("#model").value.trim();
+  const model = ($("#modelManual").value.trim() || $("#modelSelect").value.trim());
   if (!apiKey) throw new Error("ابتدا API Key را در پنل کناری وارد کن.");
   if (!model) throw new Error("نام مدل را وارد کن.");
   return { api_key: apiKey, base_url: baseUrl || null, model };
@@ -49,13 +49,18 @@ document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click",
 $("#provider").addEventListener("change", (event) => {
   const config = providerDefaults[event.target.value];
   $("#baseUrl").value = config.baseUrl;
-  $("#model").value = config.model;
+  $("#modelManual").value = config.model;
+  $("#modelSelect").value = "";
+  $("#modelStatus").textContent = "ارائه‌دهنده تغییر کرد؛ برای دریافت فهرست مدل‌ها دکمه بارگذاری را بزن.";
 });
+
+$("#modelSelect").addEventListener("change", () => { $("#modelManual").value = ""; });
+$("#modelManual").addEventListener("input", () => { $("#modelSelect").value = ""; });
 
 $("#loadModels").addEventListener("click", async () => {
   const button = $("#loadModels");
   const status = $("#modelStatus");
-  const list = $("#modelOptions");
+  const select = $("#modelSelect");
   try {
     const apiKey = $("#apiKey").value.trim();
     const baseUrl = $("#baseUrl").value.trim();
@@ -69,15 +74,27 @@ $("#loadModels").addEventListener("click", async () => {
       body: JSON.stringify({ api_key: apiKey, base_url: baseUrl }),
     });
     const result = await response.json();
-    list.replaceChildren();
-    for (const id of result.models || []) {
+    select.replaceChildren();
+    const models = result.models || [];
+    if (models.length) {
+      for (const id of models) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = id;
+        select.append(option);
+      }
+      const preferred = $("#modelManual").value.trim();
+      if (preferred && models.includes(preferred)) select.value = preferred;
+      else select.selectedIndex = 0;
+      $("#modelManual").value = "";
+      status.textContent = `${models.length} مدل بارگذاری شد؛ یکی را از فهرست انتخاب کن.`;
+    } else {
       const option = document.createElement("option");
-      option.value = id;
-      list.append(option);
+      option.value = "";
+      option.textContent = "مدلی در فهرست موجود نیست";
+      select.append(option);
+      status.textContent = "ارائه‌دهنده فهرست مدلی برنگرداند؛ نام مدل را در کادر دستی وارد کن.";
     }
-    status.textContent = result.count
-      ? `${result.count} مدل دریافت شد؛ نام مدل را از فهرست انتخاب کن.`
-      : "ارائه‌دهنده فهرست مدلی برنگرداند؛ نام مدل را دستی وارد کن.";
   } catch (error) {
     status.textContent = `دریافت مدل‌ها ناموفق بود: ${error.message}`;
   } finally {
