@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { FieldError, Page, PageHeader, Spinner } from "@/components/ui";
 import { KeyError, describeError } from "@/lib/api";
 import { providerLabel } from "@/lib/label";
-import { PROVIDERS, providerById, type ProviderId } from "@/lib/providers";
+import { PROVIDERS, isChatCompatibleModel, providerById, type ProviderId } from "@/lib/providers";
 import { useSession, type DetectResult } from "@/store/session";
 
 const PAGE = 50;
@@ -215,7 +215,7 @@ export default function Providers() {
                       <Icon name="stop" size={14} fill="currentColor" /> {t("common.stop")}
                     </button>
                   ) : (
-                    <button type="button" className="btn" onClick={() => void s.testModels(pid, slot.models)} disabled={!slot.models.length || slot.loading}>
+                    <button type="button" className="btn" onClick={() => void s.testModels(pid, chatModels)} disabled={!slot.models.length || slot.loading}>
                       <Icon name="bolt" size={16} /> {t("prov.testAll")}
                     </button>
                   )}
@@ -254,7 +254,7 @@ export default function Providers() {
             <section className="panel overflow-hidden" data-reveal aria-labelledby={`${uid}-mh`}>
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 pb-3 sm:px-5">
                 <div className="flex items-center gap-3">
-                  <h2 id={`${uid}-mh`} className="text-[15px] font-semibold">{t("prov.models")}</h2>
+                  <h2 id={`${uid}-mh`} className="text-[15px] font-semibold">{t("prov.models")}</h2>\n                  {specializedCount > 0 && <span className="hint">{specializedCount} specialized model(s) hidden from chat tests</span>}
                   {testedCount > 0 && !testing && (
                     <span className="chip" data-tone={okCount ? "ok" : "bad"} role="status">
                       {t("prov.summary", { ok: n(okCount), total: n(slot.models.length) })}
@@ -308,7 +308,7 @@ export default function Providers() {
                               {r?.state === "ok" && t("status.healthy")}
                               {r?.state === "testing" && t("status.testing")}
                               {r?.state === "fail" && `${t("status.failed")} · ${describeError(r.error, t)}`}
-                              {!r && t("status.untested")}
+                              {!r && (isChatCompatibleModel(model) ? t("status.untested") : "Specialized endpoint · not a chat model")}
                             </div>
                           </div>
                           <div className="flex flex-none items-center gap-1.5">
