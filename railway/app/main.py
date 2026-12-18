@@ -705,7 +705,6 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 completion_args: dict[str, Any] = {
                     "model": body.model,
                     "timeout": 40.0,
-                    "max_retries": 0,
                     "messages": messages,
                     "tools": BROWSER_TOOLS,
                     "tool_choice": "auto",
