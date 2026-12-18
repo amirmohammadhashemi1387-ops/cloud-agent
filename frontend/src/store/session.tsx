@@ -4,7 +4,7 @@ import {
 import {
   ApiError, KeyError, fetchModels, probeModel, sendChat, runBrowserTask, type Creds, type HistoryItem,
 } from "@/lib/api";
-import { PROVIDERS, detectProviderFromKey, providerById, type ProviderId } from "@/lib/providers";
+import { PROVIDERS, detectProviderFromKey, isChatCompatibleModel, providerById, type ProviderId } from "@/lib/providers";
 
 /**
  * Session store. Everything here lives in memory only:
@@ -206,6 +206,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const testModels = useCallback(async (id: ProviderId, models: string[]) => {
     const slot = stateRef.current.providers[id];
+    models = models.filter(isChatCompatibleModel);
     if (slot.progress || !models.length) return;
     let baseUrl: string;
     const apiKey = slot.apiKey.trim();
@@ -353,7 +354,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const list: HealthyModel[] = [];
     for (const p of PROVIDERS) {
       for (const [model, r] of Object.entries(state.providers[p.id].results)) {
-        if (r.state === "ok") list.push({ providerId: p.id, model });
+        if (r.state === "ok" && isChatCompatibleModel(model)) list.push({ providerId: p.id, model });
       }
     }
     return list;

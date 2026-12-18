@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useI18n } from "@/i18n";
-import { providerLabel } from "@/lib/label";
+import { providerLabel } from "@/lib/label";\nimport { isChatCompatibleModel } from "@/lib/providers";
 import { hrefFor } from "@/lib/route";
 import { useSession } from "@/store/session";
 import { Icon } from "./Icon";
@@ -12,7 +12,7 @@ export function ModelPicker() {
   const { state, healthyModels, setActive } = useSession();
   const active = state.active;
 
-  const activeIsHealthy = !!active && healthyModels.some((m) => m.providerId === active.providerId && m.model === active.model);
+  const activeIsHealthy = !!active && isChatCompatibleModel(active.model) && healthyModels.some((m) => m.providerId === active.providerId && m.model === active.model);
   const keyMissing = (id: string) => {
     const provider = state.providers[id as keyof typeof state.providers];
     return !provider?.apiKey.trim();
