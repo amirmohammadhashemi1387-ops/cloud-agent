@@ -64,10 +64,12 @@ export default function Providers() {
   const okCount = slot.models.filter((m) => results[m]?.state === "ok").length;
   const testedCount = slot.models.filter((m) => results[m] && results[m].state !== "testing").length;
 
+  const chatModels = useMemo(() => slot.models.filter(isChatCompatibleModel), [slot.models]);
+  const specializedCount = slot.models.length - chatModels.length;
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return q ? slot.models.filter((m) => m.toLowerCase().includes(q)) : slot.models;
-  }, [slot.models, filter]);
+    return q ? chatModels.filter((m) => m.toLowerCase().includes(q)) : chatModels;
+  }, [chatModels, filter]);
   const visible = filtered.slice(0, limit);
 
   const loadErr = slot.loadError;
@@ -254,7 +256,8 @@ export default function Providers() {
             <section className="panel overflow-hidden" data-reveal aria-labelledby={`${uid}-mh`}>
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 pb-3 sm:px-5">
                 <div className="flex items-center gap-3">
-                  <h2 id={`${uid}-mh`} className="text-[15px] font-semibold">{t("prov.models")}</h2>\n                  {specializedCount > 0 && <span className="hint">{specializedCount} specialized model(s) hidden from chat tests</span>}
+                  <h2 id={`${uid}-mh`} className="text-[15px] font-semibold">{t("prov.models")}</h2>
+                  {specializedCount > 0 && <span className="hint">{specializedCount} specialized model(s) hidden from chat tests</span>}\n                  {specializedCount > 0 && <span className="hint">{specializedCount} specialized model(s) hidden from chat tests</span>}
                   {testedCount > 0 && !testing && (
                     <span className="chip" data-tone={okCount ? "ok" : "bad"} role="status">
                       {t("prov.summary", { ok: n(okCount), total: n(slot.models.length) })}
@@ -315,7 +318,7 @@ export default function Providers() {
                             <button
                               type="button" className="btn btn-sm btn-quiet btn-icon"
                               aria-label={`${t("prov.test")}: ${model}`} title={t("prov.test")}
-                              disabled={testing || !slot.apiKey.trim()}
+                              disabled={testing || !slot.apiKey.trim() || !isChatCompatibleModel(model)}
                               onClick={() => void s.testModels(pid, [model])}
                             >
                               <Icon name="bolt" size={16} />
@@ -323,6 +326,7 @@ export default function Providers() {
                             <button
                               type="button" className="btn btn-sm"
                               aria-pressed={inUse}
+                              disabled={!isChatCompatibleModel(model)}
                               aria-label={`${inUse ? t("prov.inUse") : t("prov.use")}: ${model}`}
                               style={inUse ? { background: "var(--accent-soft)", borderColor: "var(--accent)", color: "var(--accent-text)" } : undefined}
                               onClick={() => { s.setActive(pid, model); setManual(model); }}
