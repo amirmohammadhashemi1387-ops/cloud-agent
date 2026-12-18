@@ -321,7 +321,6 @@ async def chat(
             elif reasoning_host == "api.groq.com":
                 completion_args.pop("max_tokens", None)
                 completion_args["max_completion_tokens"] = max(2048, max_tokens)
-                completion_args["include_reasoning"] = False
         completion = await client.chat.completions.create(**completion_args)
         logger.info("Chat provider request completed in %.2fs", time.monotonic() - request_started)
         answer_content = completion.choices[0].message.content
