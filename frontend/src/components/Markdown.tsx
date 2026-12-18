@@ -60,7 +60,21 @@ function parse(src: string): ReactNode[] {
     const k = `b${key++}`;
     if (!line.trim()) { i++; continue; }
     const image = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)\)$/);
-    if (image) { blocks.push(<img key={k} src={image[2]} alt={image[1]} loading="lazy" className="max-h-[520px] max-w-full rounded-lg object-contain" />); i++; continue; }
+    if (image) {
+      blocks.push(
+        <figure key={k} className="my-3 flex max-w-full flex-col items-start gap-2">
+          <a href={image[2]} target="_blank" rel="noopener noreferrer" aria-label="Open image in new tab">
+            <img src={image[2]} alt={image[1]} loading="lazy" className="max-h-[520px] max-w-full cursor-zoom-in rounded-lg object-contain" />
+          </a>
+          <div className="flex flex-wrap gap-2">
+            <a className="btn btn-quiet btn-sm" href={image[2]} target="_blank" rel="noopener noreferrer">بازکردن تصویر</a>
+            <a className="btn btn-quiet btn-sm" href={image[2]} download>دانلود تصویر</a>
+          </div>
+        </figure>,
+      );
+      i++;
+      continue;
+    }
 
     const fence = line.match(/^\s*(```+|~~~+)\s*([\w+#.-]*)/);
     if (fence) {
