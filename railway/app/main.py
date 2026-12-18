@@ -61,13 +61,9 @@ def get_ai_client(api_key: str, base_url: str | None) -> AsyncOpenAI:
     if not key or len(key) > 500:
         raise HTTPException(status_code=400, detail="API Key معتبر نیست.")
 
-    clean_base_url = (base_url or "").strip() or None
-    if clean_base_url:
-        parsed = urlsplit(clean_base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise HTTPException(status_code=400, detail="Base URL باید آدرس HTTP یا HTTPS معتبر باشد.")
-        if parsed.username or parsed.password:
-            raise HTTPException(status_code=400, detail="اطلاعات ورود را داخل Base URL قرار نده.")
+    # Apply the same HTTPS, public-host and DNS checks to every provider request,
+    # including chat, browser and file-edit routes (not only model discovery).
+    clean_base_url = validate_provider_base_url(base_url)
 
     return AsyncOpenAI(api_key=key, base_url=clean_base_url, timeout=60.0, max_retries=1)
 
