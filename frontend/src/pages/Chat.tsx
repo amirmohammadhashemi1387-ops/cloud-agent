@@ -143,6 +143,7 @@ export default function Chat() {
     const sent = await s.sendMessage(text, files, browserMode, thinkingLevel);
     if (sent) {
       setFiles([]);
+      input.current?.blur();
       setComposerExpanded(false);
     }
   };
@@ -250,8 +251,7 @@ export default function Chat() {
           )}
           <form
             className={`composer glass ${composerExpanded ? "composer-expanded" : "composer-mini"}`}
-            onClick={() => setComposerExpanded(true)}
-            onFocusCapture={() => setComposerExpanded(true)}
+            onFocusCapture={(e) => { if (e.target === input.current) setComposerExpanded(true); }}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             style={{ borderRadius: "var(--radius-lg)" }}
           >
