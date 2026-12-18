@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useI18n } from "@/i18n";
+import { Lottie } from "@/anim/Lottie";
+import { prefersReducedMotion } from "@/anim/anime";
+import { CopyButton } from "@/components/CopyButton";
+import { Dialog } from "@/components/Dialog";
+import { Icon, Logo } from "@/components/Icon";
+import { Markdown } from "@/components/Markdown";
+import { ModelPicker } from "@/components/ModelPicker";
+import { FieldError, Spinner } from "@/components/ui";
+import { describeError } from "@/lib/api";
+import { hrefFor } from "@/lib/route";
+import { useDraft, useSession, type ChatMessage } from "@/store/session";
+
+const MAX = 12000;
+
+function AssistantMessage({ m }: { m: ChatMessage }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex gap-3">
+      <span className="mt-0.5 flex-none"><Logo size={26} /></span>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex items-center gap-2 text-[12.5px]" style={{ color: "var(--fg-subtle)" }}>
+          <span className="font-semibold" style={{ color: "var(--fg-muted)" }}>{t("chat.agent")}</span>
+          {m.model && <span className="mono ltr-text truncate">{m.model}</span>}
+        </div>
+        {m.state === "pending" && (
+          <div className="flex items-center gap-2 py-1" style={{ color: "var(--fg-muted)" }}>
+            <Lottie kind="dots" size={44} />
+            <span className="text-[14px]">{t("chat.processing")}</span>
+          </div>
+        )}
+        {m.state === "error" && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-[var(--radius)] border p-3 text-[14px]" style={{ borderColor: "color-mix(in srgb, var(--danger) 45%, transparent)", background: "var(--danger-soft)", color: "var(--fg)" }}>
+            <Icon name="alert" size={18} style={{ color: "var(--danger)", marginTop: 2 }} />
+            <span><ErrorText error={m.error} /></span>
+          </div>
+        )}
+        {m.state === "done" && (
+          <>
+            <Markdown>{m.content}</Markdown>
+            <div className="mt-1.5 -ms-2"><CopyButton text={m.content} label={t("chat.copyReply")} showLabel /></div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ErrorText({ error }: { error: unknown }) {
+  const { t } = useI18n();
+  return <>{describeError(error, t)}</>;
+}
+
+function UserMessage({ m, onRetry, busy }: { m: ChatMessage; onRetry: () => void; busy: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="msg-user max-w-[88%] whitespace-pre-wrap text-[15px] sm:max-w-[80%]" dir="auto" style={{ overflowWrap: "anywhere" }}>
+        {m.content}
+      </div>
+      {m.state === "pending" && (
+        <span className="flex items-center gap-1.5 text-[12px]" style={{ color: "var(--fg-subtle)" }}>
+          <Spinner size={11} /> {t("chat.state.sending")}
+        </span>
+      )}
+      {m.state === "error" && (
+        <span className="flex items-center gap-2 text-[12px]" style={{ color: "var(--danger)" }}>
+          <Icon name="alert" size={13} /> {t("chat.failed")}
+          <button type="button" className="btn btn-quiet btn-sm" style={{ minHeight: 28, padding: "0 8px" }} onClick={onRetry} disabled={busy}>
+            <Icon name="refresh" size={13} /> {t("common.retry")}
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export default function Chat() {
+  const { t, n } = useI18n();
+  const s = useSession();
+  const { state } = s;
+  const [draft, setDraft] = useDraft("chat");
+  const [localError, setLocalError] = useState<unknown>(null);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const stick = useRef(true);
+
+  const { messages, chatBusy, active } = state;
+  const hasMessages = messages.length > 0;
+
+  const scrollToBottom = useCallback((smooth: boolean) => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
+  }, []);
+
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    stick.current = near;
+    setAtBottom(near);
+  };
+
+  useLayoutEffect(() => { scrollToBottom(false); }, [scrollToBottom]);
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (stick.current || last?.role === "user") scrollToBottom(true);
+  }, [messages, scrollToBottom]);
+
+  // Auto-grow the textarea.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [draft]);
+
+  const submit = async () => {
+    const text = draft.trim();
+    if (!text || chatBusy) return;
+    try {
+      s.resolveCreds(active); // validate before touching the transcript
+    } catch (e) {
+      setLocalError(e);
+      return;
+    }
+    setLocalError(null);
+    stick.current = true;
+    setDraft("");
+    await s.sendMessage(text);
+    input.current?.focus();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void submit();
+    }
+  };
+
+  const suggestions = [t("chat.suggest.1"), t("chat.suggest.2")];
+
+  return (
+    <div className="relative flex flex-col" style={{ height: "calc(100dvh - var(--topbar-h))" }}>
+      <div ref={scroller} onScroll={onScroll} className="scroll-y flex-1" role="log" aria-live="polite" aria-label={t("nav.chat")}>
+        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-5 sm:px-6">
+          {hasMessages && (
+            <div className="mb-3 flex justify-end">
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => setConfirmNew(true)}>
+                <Icon name="plus" size={16} /> {t("chat.new")}
+              </button>
+            </div>
+          )}
+
+          {!hasMessages ? (
+            <motion.div
+              className="m-auto flex w-full max-w-md flex-col items-center py-10 text-center"
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
+            >
+              <Lottie kind="empty" size={84} tone="muted" />
+              <h2 className="mt-3 text-[19px] font-semibold">{t("chat.empty.title")}</h2>
+              <p className="mt-1.5 text-[14px]" style={{ color: "var(--fg-muted)" }}>{t("chat.empty.desc")}</p>
+              {!active && (
+                <a href={hrefFor("providers")} className="btn btn-primary mt-5">
+                  <Icon name="plug" size={16} /> {t("chat.goProviders")}
+                </a>
+              )}
+              <div className="mt-6 flex w-full flex-col gap-2">
+                {suggestions.map((sug) => (
+                  <button
+                    key={sug}
+                    type="button"
+                    className="menu-item border text-[14px]"
+                    style={{ borderColor: "var(--line)", minHeight: 48, justifyContent: "space-between" }}
+                    onClick={() => { setDraft(sug); input.current?.focus(); }}
+                  >
+                    <span className="flex-1 text-start" dir="auto">{sug}</span>
+                    <Icon name="arrowRight" size={16} directional style={{ color: "var(--fg-subtle)" }} />
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          ) : (
+            <div className="flex flex-col gap-6">
+              <AnimatePresence initial={false}>
+                {messages.map((m) => (
+                  <motion.div
+                    key={m.id}
+                    className="cv-auto"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {m.role === "user"
+                      ? <UserMessage m={m} busy={chatBusy} onRetry={() => s.retryMessage(m.id)} />
+                      : <AssistantMessage m={m} />}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {hasMessages && !atBottom && (
+          <motion.button
+            type="button"
+            className="btn btn-sm glass absolute start-1/2 z-10 -translate-x-1/2 rtl:translate-x-1/2"
+            style={{ bottom: 150, borderColor: "var(--line-strong)" }}
+            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.15 }}
+            onClick={() => { stick.current = true; scrollToBottom(true); }}
+          >
+            <Icon name="arrowDown" size={15} /> {t("chat.jump")}
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      <div className="px-3 pb-3 pt-1 sm:px-6" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto w-full max-w-3xl">
+          <form
+            className="composer glass"
+            onSubmit={(e) => { e.preventDefault(); void submit(); }}
+            style={{ borderRadius: "var(--radius-lg)" }}
+          >
+            <label htmlFor="chat-input" className="sr-only">{t("chat.placeholder")}</label>
+            <textarea
+              id="chat-input"
+              ref={input}
+              rows={1}
+              dir="auto"
+              value={draft}
+              maxLength={MAX}
+              placeholder={t("chat.placeholder")}
+              onChange={(e) => { setDraft(e.target.value); if (localError) setLocalError(null); }}
+              onKeyDown={onKeyDown}
+              aria-invalid={!!localError}
+              aria-describedby={localError ? "chat-err" : "chat-hint"}
+            />
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+              <ModelPicker />
+              <div className="flex items-center gap-2">
+                {draft.length > MAX - 2000 && (
+                  <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>
+                    {n(draft.length)}/{n(MAX)}
+                  </span>
+                )}
+                {chatBusy ? (
+                  <button type="button" className="btn btn-icon" style={{ borderColor: "var(--line-strong)" }} onClick={s.stopChat} aria-label={t("common.stop")} title={t("common.stop")}>
+                    <Icon name="stop" size={16} fill="currentColor" />
+                  </button>
+                ) : (
+                  <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim()} aria-label={t("chat.send")} title={t("chat.send")}>
+                    <Icon name="send" size={18} directional={false} />
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+          <div className="mt-2 min-h-[20px] px-1">
+            {localError ? (
+              <div id="chat-err">
+                <FieldError id="chat-err-msg">
+                  {describeError(localError, t)}{" "}
+                  <a href={hrefFor("providers")}>{t("chat.goProviders")}</a>
+                </FieldError>
+              </div>
+            ) : (
+              <p id="chat-hint" className="hint text-center">
+                <span className="hidden sm:inline">{t("chat.hint")} · </span>{t("chat.disclaimer")}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Dialog
+        open={confirmNew}
+        onClose={() => setConfirmNew(false)}
+        title={t("chat.confirm.title")}
+        description={t("chat.confirm.body")}
+        actions={
+          <>
+            <button type="button" className="btn" onClick={() => setConfirmNew(false)}>{t("common.cancel")}</button>
+            <button type="button" data-autofocus className="btn btn-primary" onClick={() => { s.newChat(); setConfirmNew(false); setDraft(""); }}>
+              {t("chat.new")}
+            </button>
+          </>
+        }
+      />
+    </div>
+  );
+}
