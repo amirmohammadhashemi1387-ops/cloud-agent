@@ -57,8 +57,9 @@ function UserMessage({ m, onRetry, busy }: { m: ChatMessage; onRetry: () => void
   const { t } = useI18n();
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <div className="msg-user max-w-[88%] whitespace-pre-wrap text-[15px] sm:max-w-[80%]" dir="auto" style={{ overflowWrap: "anywhere" }}>
-        {m.content}
+      <div className="msg-user max-w-[88%] text-[15px] sm:max-w-[80%]" dir="auto" style={{ overflowWrap: "anywhere" }}>
+        {m.content && <div className="whitespace-pre-wrap">{m.content}</div>}
+        {!!m.files?.length && <div className="mt-2 flex flex-wrap gap-1.5">{m.files.map((file, i) => <span key={file.name + i} className="chip max-w-full" title={file.name}><Icon name="file" size={13} /><span className="truncate">{file.name}</span></span>)}</div>}
       </div>
       {m.state === "pending" && (
         <span className="flex items-center gap-1.5 text-[12px]" style={{ color: "var(--fg-subtle)" }}>
@@ -85,8 +86,11 @@ export default function Chat() {
   const [localError, setLocalError] = useState<unknown>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
+  const [files, setFiles] = useState<File[]>([]);
+  const [browserMode, setBrowserMode] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const stick = useRef(true);
 
   const { messages, chatBusy, active } = state;
@@ -122,7 +126,7 @@ export default function Chat() {
 
   const submit = async () => {
     const text = draft.trim();
-    if (!text || chatBusy) return;
+    if ((!text && !files.length) || chatBusy) return;
     try {
       s.resolveCreds(active); // validate before touching the transcript
     } catch (e) {
@@ -132,7 +136,8 @@ export default function Chat() {
     setLocalError(null);
     stick.current = true;
     setDraft("");
-    await s.sendMessage(text);
+    const sent = await s.sendMessage(text, files, browserMode);
+    if (sent) setFiles([]);
     input.current?.focus();
   };
 
@@ -243,8 +248,13 @@ export default function Chat() {
               aria-invalid={!!localError}
               aria-describedby={localError ? "chat-err" : "chat-hint"}
             />
-            <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
-              <ModelPicker />
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <ModelPicker />
+                <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
+                <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy}><Icon name="file" size={17} /></button>
+                <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => !v)} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
+              </div>
               <div className="flex items-center gap-2">
                 {draft.length > MAX - 2000 && (
                   <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>
@@ -256,13 +266,14 @@ export default function Chat() {
                     <Icon name="stop" size={16} fill="currentColor" />
                   </button>
                 ) : (
-                  <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim()} aria-label={t("chat.send")} title={t("chat.send")}>
+                  <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim() && !files.length} aria-label={t("chat.send")} title={t("chat.send")}>
                     <Icon name="send" size={18} directional={false} />
                   </button>
                 )}
               </div>
             </div>
           </form>
+          {!!files.length && <div className="mb-2 flex flex-wrap gap-1.5 px-1">{files.map((file, i) => <span key={file.name + i} className="chip max-w-full"><Icon name="file" size={13} /><span className="max-w-[180px] truncate">{file.name}</span><button type="button" className="ms-1" aria-label="Remove attachment" onClick={() => setFiles((current) => current.filter((_, index) => index !== i))}><Icon name="close" size={12} /></button></span>)}</div>}
           <div className="mt-2 min-h-[20px] px-1">
             {localError ? (
               <div id="chat-err">
