@@ -1,6 +1,13 @@
 name: Deploy Cloud Agent to Cloudflare
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/deploy-cloudflare.yml"
+      - "wrangler.toml"
+      - "cloudflare/**"
+      - "web/**"
   workflow_dispatch:
 
 permissions:
