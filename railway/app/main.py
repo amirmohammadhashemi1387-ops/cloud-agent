@@ -72,6 +72,35 @@ def get_ai_client(api_key: str, base_url: str | None) -> AsyncOpenAI:
     return AsyncOpenAI(api_key=key, base_url=clean_base_url, timeout=60.0, max_retries=1)
 
 
+class ModelsRequest(BaseModel):
+    api_key: str = Field(min_length=1, max_length=500)
+    base_url: str | None = Field(default=None, max_length=500)
+
+
+def validate_provider_base_url(base_url: str | None) -> str | None:
+    clean = (base_url or "").strip() or None
+    if not clean:
+        return None
+    parsed = urlsplit(clean)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise HTTPException(status_code=400, detail="Base URL باید HTTPS معتبر باشد و اطلاعات ورود داخل آن نباشد.")
+    host = parsed.hostname.rstrip(".").lower()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".internal")):
+        raise HTTPException(status_code=400, detail="آدرس‌های محلی و داخلی مجاز نیستند.")
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        addresses = [ip_obj]
+    except ValueError:
+        try:
+            records = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+            addresses = [ipaddress.ip_address(record[4][0]) for record in records]
+        except socket.gaierror:
+            raise HTTPException(status_code=400, detail="دامنه Base URL قابل شناسایی نیست.") from None
+    if not addresses or any(not address.is_global for address in addresses):
+        raise HTTPException(status_code=400, detail="Base URL باید به یک میزبان عمومی اینترنتی اشاره کند.")
+    return clean
+
+
 class ChatRequest(BaseModel):
     api_key: str = Field(min_length=1, max_length=500)
     base_url: str | None = Field(default=None, max_length=500)
@@ -99,6 +128,27 @@ async def health() -> dict[str, str]:
 @app.get("/api/health")
 async def api_health(_: None = Depends(require_internal_auth)) -> dict[str, str]:
     return {"status": "ok", "service": "cloud-agent-api"}
+
+
+@app.post("/api/models")
+async def list_models(body: ModelsRequest, _: None = Depends(require_internal_auth)) -> dict[str, Any]:
+    base_url = validate_provider_base_url(body.base_url)
+    client = get_ai_client(body.api_key, base_url)
+    try:
+        response = await client.models.list()
+        models = sorted(
+            {item.id for item in response.data if getattr(item, "id", None)},
+            key=str.casefold,
+        )
+        return {"models": models, "count": len(models)}
+    except Exception as exc:
+        # Never log or return credentials or provider response bodies.
+        raise HTTPException(
+            status_code=502,
+            detail=f"دریافت فهرست مدل‌ها از ارائه‌دهنده ناموفق بود: {type(exc).__name__}",
+        ) from None
+    finally:
+        await client.close()
 
 
 @app.post("/api/chat")
