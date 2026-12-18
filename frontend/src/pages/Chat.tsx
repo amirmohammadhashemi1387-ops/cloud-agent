@@ -273,23 +273,21 @@ export default function Chat() {
             />
             <div className="composer-toolbar flex flex-wrap items-center justify-start gap-1.5 px-2 pb-2 pt-1">
               <ModelPicker />
-              {showThinkingLevel && (
-                <div className="thinking-menu-anchor">
-                  <button type="button" className="btn btn-quiet btn-sm thinking-trigger" aria-haspopup="menu" aria-expanded={thinkingMenuOpen} onClick={() => setThinkingMenuOpen((open) => !open)} disabled={chatBusy}>
-                    <Icon name="settings" size={15} /> Think: {thinkingLevel === "normal" ? "Normal" : thinkingLevel === "low" ? "Low" : "High"} <Icon name="chevronDown" size={13} />
-                  </button>
-                  {thinkingMenuOpen && (
-                    <div className="thinking-menu" role="menu" aria-label="Thinking level">
-                      {(["low", "normal", "high"] as ThinkingLevel[]).map((level) => (
-                        <button key={level} type="button" role="menuitemradio" aria-checked={thinkingLevel === level} className={thinkingLevel === level ? "thinking-menu-option is-active" : "thinking-menu-option"} onClick={() => { setThinkingLevel(level); setThinkingMenuOpen(false); }} disabled={chatBusy}>
-                          {level === "normal" ? "Normal" : level === "low" ? "Low" : "High"}
-                          {thinkingLevel === level && <Icon name="check" size={14} />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              <div className="thinking-menu-anchor">
+                <button type="button" className="btn btn-quiet btn-sm thinking-trigger" aria-haspopup="menu" aria-expanded={thinkingMenuOpen} onClick={() => showThinkingLevel && setThinkingMenuOpen((open) => !open)} disabled={chatBusy || !showThinkingLevel} title={showThinkingLevel ? "Thinking level" : "این مدل از تنظیم سطح تفکر پشتیبانی نمی‌کند"}>
+                  <Icon name="settings" size={15} /> Think: {showThinkingLevel ? (thinkingLevel === "normal" ? "Normal" : thinkingLevel === "low" ? "Low" : "High") : "—"} <Icon name="chevronDown" size={13} />
+                </button>
+                {showThinkingLevel && thinkingMenuOpen && (
+                  <div className="thinking-menu" role="menu" aria-label="Thinking level">
+                    {(["low", "normal", "high"] as ThinkingLevel[]).map((level) => (
+                      <button key={level} type="button" role="menuitemradio" aria-checked={thinkingLevel === level} className={thinkingLevel === level ? "thinking-menu-option is-active" : "thinking-menu-option"} onClick={() => { setThinkingLevel(level); setThinkingMenuOpen(false); }} disabled={chatBusy}>
+                        {level === "normal" ? "Normal" : level === "low" ? "Low" : "High"}
+                        {thinkingLevel === level && <Icon name="check" size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
               <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
               <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
