@@ -4,7 +4,7 @@ import {
 import {
   ApiError, KeyError, fetchModels, probeModel, sendChat, runBrowserTask, type Creds, type HistoryItem,
 } from "@/lib/api";
-import { PROVIDERS, detectProviderFromKey, providerById, type ProviderId } from "@/lib/providers";
+import { PROVIDERS, detectProviderFromKey, isChatCompatibleModel, providerById, type ProviderId } from "@/lib/providers";
 
 /**
  * Session store. Everything here lives in memory only:
