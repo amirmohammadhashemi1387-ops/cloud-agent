@@ -1,5 +1,6 @@
 name: Integrate redesigned frontend from Test
 
+# Build the public Test repository and sync its source and single-file output.
 on:
   push:
     branches: [integrate/test-frontend]
