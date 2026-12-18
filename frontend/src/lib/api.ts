@@ -118,12 +118,14 @@ export async function fetchModels(apiKey: string, baseUrl: string, opts: Request
 export interface HistoryItem { role: "user" | "assistant"; content: string }
 
 export async function sendChat(
-  c: Creds, message: string, history: HistoryItem[], files: File[] = [], opts: RequestOptions = {},
+  c: Creds, message: string, history: HistoryItem[], files: File[] = [],
+  thinkingLevel: "low" | "normal" | "high" = "normal", opts: RequestOptions = {},
 ): Promise<string> {
   const form = new FormData();
   form.append("api_key", c.apiKey);
   form.append("base_url", c.baseUrl || "");
   form.append("model", c.model);
+  form.append("thinking_level", thinkingLevel);
   form.append("message", message);
   form.append("history", JSON.stringify(history));
   for (const file of files) form.append("files", file, file.name);
