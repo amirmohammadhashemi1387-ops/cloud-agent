@@ -202,6 +202,7 @@ async def list_models(body: ModelsRequest, _: None = Depends(require_internal_au
 
 @app.post("/api/chat")
 async def chat(
+    request: Request,
     api_key: str = Form(..., min_length=1, max_length=500),
     base_url: str = Form(default="", max_length=500),
     model: str = Form(default="gpt-4o-mini", min_length=1, max_length=120),
@@ -269,6 +270,12 @@ async def chat(
             })
 
     client = get_ai_client(api_key, base_url or None)
+    provider_host = urlsplit(base_url).hostname if base_url.strip() else "openai"
+    request.state.log_details = {
+        "stage": "provider_completion",
+        "provider": (provider_host or "custom")[:120],
+        "model": model[:120],
+    }
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
@@ -309,8 +316,20 @@ async def chat(
             answer = answer_content or "پاسخی از مدل دریافت نشد."
         return {"reply": answer}
     except Exception as exc:
-        logger.exception("Chat provider request failed (%s) after %.2fs", type(exc).__name__, time.monotonic() - request_started)
-        raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {type(exc).__name__}") from None
+        error_type = type(exc).__name__
+        request.state.log_details = {
+            **getattr(request.state, "log_details", {}),
+            "error_type": error_type,
+        }
+        logger.exception(
+            "Chat provider request failed request_id=%s provider=%s model=%s error_type=%s after %.2fs",
+            getattr(request.state, "request_id", "unknown"),
+            provider_host or "custom",
+            model,
+            error_type,
+            time.monotonic() - request_started,
+        )
+        raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {error_type}") from None
     finally:
         await client.close()
 
