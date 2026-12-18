@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
+from datetime import datetime, timezone
 import base64
 import ipaddress
 import json
@@ -35,6 +37,9 @@ SHARED_SECRET = os.getenv("AGENT_SHARED_SECRET", "")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
+
+
+RECENT_LOGS: deque[dict[str, Any]] = deque(maxlen=200)
 
 
 app = FastAPI(
@@ -123,9 +128,44 @@ class ChatRequest(BaseModel):
         return clean
 
 
+@app.middleware("http")
+async def capture_request_logs(request, call_next):
+    started = time.monotonic()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        path = request.url.path
+        if path.startswith("/api/") and path != "/api/logs":
+            category = (
+                "chat" if path == "/api/chat" else
+                "browser" if path == "/api/browser/task" else
+                "files" if path == "/api/files/edit" else
+                "providers" if path == "/api/models" else "system"
+            )
+            RECENT_LOGS.appendleft({
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "service": "Agent API",
+                "category": category,
+                "method": request.method,
+                "status": status_code,
+                "duration_ms": round((time.monotonic() - started) * 1000),
+                "code": "OK" if status_code < 400 else f"HTTP_{status_code}",
+            })
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": "cloud-agent-api"}
+
+
+@app.get("/api/logs")
+async def get_system_logs(_: None = Depends(require_internal_auth)) -> dict[str, Any]:
+    # Publicly viewable through the Worker, but deliberately limited to aggregate
+    # operational metadata. Never expose prompts, filenames, IPs, credentials or traces.
+    return {"logs": list(RECENT_LOGS), "count": len(RECENT_LOGS), "limit": 200}
 
 
 @app.get("/api/health")
