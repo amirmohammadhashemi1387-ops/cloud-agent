@@ -9,7 +9,7 @@ const providerDefaults = {
   deepseek: { baseUrl: "https://api.deepseek.com", model: "deepseek-chat" },
   mistral: { baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
   cerebras: { baseUrl: "https://api.cerebras.ai/v1", model: "llama-3.3-70b" },
-  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-2.5-flash" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "models/gemini-3.8-flash" },
   custom: { baseUrl: "", model: "" },
 };
 
