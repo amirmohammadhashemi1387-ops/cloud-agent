@@ -648,6 +648,7 @@ class BrowserTaskRequest(BaseModel):
     model: str = Field(default="gpt-4o-mini", min_length=1, max_length=120)
     task: str = Field(min_length=1, max_length=5_000)
     start_url: str | None = Field(default=None, max_length=2_000)
+    thinking_level: str = Field(default="normal", pattern="^(low|normal|high)$")
 
 
 @app.post("/api/browser/task")
@@ -701,15 +702,20 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             final_text = "وظیفه انجام نشد."
             for _step in range(MAX_BROWSER_STEPS):
                 browser_stage = "provider_request"
-                completion = await client.chat.completions.create(
-                    model=body.model,
-                    timeout=40.0,
-                    max_retries=0,
-                    messages=messages,
-                    tools=BROWSER_TOOLS,
-                    tool_choice="auto",
-                    temperature=0.1,
-                )
+                completion_args: dict[str, Any] = {
+                    "model": body.model,
+                    "timeout": 40.0,
+                    "max_retries": 0,
+                    "messages": messages,
+                    "tools": BROWSER_TOOLS,
+                    "tool_choice": "auto",
+                    "temperature": 0.1,
+                }
+                if supports_reasoning_effort(body.base_url or "", body.model):
+                    completion_args["reasoning_effort"] = "medium" if body.thinking_level == "normal" else body.thinking_level
+                    if (urlsplit(body.base_url or "").hostname or "api.openai.com").lower() == "api.openai.com":
+                        completion_args.pop("temperature", None)
+                completion = await client.chat.completions.create(**completion_args)
                 browser_stage = "provider_response_parse"
                 if not getattr(completion, "choices", None):
                     raise TypeError("Provider response contained no choices")
