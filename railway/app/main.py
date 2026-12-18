@@ -15,11 +15,12 @@ from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 from urllib.parse import quote, urlsplit
 
 from docx import Document
 from pypdf import PdfReader
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator
@@ -129,12 +130,15 @@ class ChatRequest(BaseModel):
 
 
 @app.middleware("http")
-async def capture_request_logs(request, call_next):
+async def capture_request_logs(request: Request, call_next):
     started = time.monotonic()
+    request_id = str(uuid4())
+    request.state.request_id = request_id
     status_code = 500
     try:
         response = await call_next(request)
         status_code = response.status_code
+        response.headers["x-request-id"] = request_id
         return response
     finally:
         path = request.url.path
@@ -153,6 +157,8 @@ async def capture_request_logs(request, call_next):
                 "status": status_code,
                 "duration_ms": round((time.monotonic() - started) * 1000),
                 "code": "OK" if status_code < 400 else f"HTTP_{status_code}",
+                "request_id": request_id,
+                **getattr(request.state, "log_details", {}),
             })
 
 
@@ -605,7 +611,7 @@ class BrowserTaskRequest(BaseModel):
 
 
 @app.post("/api/browser/task")
-async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_internal_auth)) -> dict[str, Any]:
+async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Depends(require_internal_auth)) -> dict[str, Any]:
     client = get_ai_client(body.api_key, body.base_url)
     action_log: list[str] = []
     browser: Browser | None = None
@@ -699,11 +705,20 @@ async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_inter
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except Exception as exc:
+        error_type = type(exc).__name__
+        provider_host = urlsplit(body.base_url).hostname if body.base_url else "default"
+        request.state.log_details = {
+            "stage": browser_stage,
+            "error_type": error_type,
+            "provider": (provider_host or "custom")[:120],
+            "model": body.model[:120],
+        }
         logger.exception(
-            "Browser task failed at stage=%s (%s) after %.2fs",
-            browser_stage, type(exc).__name__, time.monotonic() - browser_started,
+            "Browser task failed request_id=%s stage=%s error_type=%s after %.2fs",
+            getattr(request.state, "request_id", "unknown"),
+            browser_stage, error_type, time.monotonic() - browser_started,
         )
-        raise HTTPException(status_code=502, detail=f"اجرای مرورگر یا مدل با خطا روبه‌رو شد: {type(exc).__name__} در مرحله {browser_stage}") from None
+        raise HTTPException(status_code=502, detail=f"اجرای مرورگر یا مدل با خطا روبه‌رو شد: {error_type} در مرحله {browser_stage}") from None
     finally:
         if browser is not None:
             await browser.close()
