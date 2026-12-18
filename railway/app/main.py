@@ -103,6 +103,7 @@ class ChatRequest(BaseModel):
     model: str = Field(default="gpt-4o-mini", min_length=1, max_length=120)
     message: str = Field(min_length=1, max_length=12_000)
     history: list[dict[str, str]] = Field(default_factory=list, max_length=20)
+    max_tokens: int = Field(default=1024, ge=1, le=4096)
 
     @field_validator("history")
     @classmethod
@@ -169,6 +170,7 @@ async def chat(body: ChatRequest, _: None = Depends(require_internal_auth)) -> d
             model=body.model,
             messages=messages,
             temperature=0.3,
+            max_tokens=body.max_tokens,
         )
         answer = completion.choices[0].message.content or "پاسخی از مدل دریافت نشد."
         return {"reply": answer}
