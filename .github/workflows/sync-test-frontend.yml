@@ -68,5 +68,7 @@ jobs:
             echo "No frontend changes to commit."
           else
             git commit -m "Integrate redesigned frontend from Test"
+            git fetch origin integrate/test-frontend
+            git rebase origin/integrate/test-frontend
             git push origin HEAD:integrate/test-frontend
           fi
