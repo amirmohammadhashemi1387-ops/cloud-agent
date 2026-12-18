@@ -678,9 +678,8 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 },
             ]
             final_text = "وظیفه انجام نشد."
-            browser_stage = "provider_completion"
-
             for _step in range(MAX_BROWSER_STEPS):
+                browser_stage = "provider_request"
                 completion = await client.chat.completions.create(
                     model=body.model,
                     timeout=40.0,
@@ -690,7 +689,12 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                     tool_choice="auto",
                     temperature=0.1,
                 )
+                browser_stage = "provider_response_parse"
+                if not getattr(completion, "choices", None):
+                    raise TypeError("Provider response contained no choices")
                 response_message = completion.choices[0].message
+                if response_message is None or not hasattr(response_message, "model_dump"):
+                    raise TypeError("Provider response message had an unsupported shape")
                 messages.append(response_message.model_dump(exclude_none=True))
 
                 if not response_message.tool_calls:
@@ -698,6 +702,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                     break
 
                 for tool_call in response_message.tool_calls:
+                    browser_stage = "browser_tool_execution"
                     tool_name = tool_call.function.name
                     try:
                         tool_args = json.loads(tool_call.function.arguments or "{}")
@@ -714,6 +719,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             else:
                 final_text = "به سقف تعداد مراحل نسخه اولیه رسیدیم. بخشی از کار ممکن است انجام شده باشد؛ وضعیت را بررسی کن."
 
+            browser_stage = "browser_result_metadata"
             return {
                 "reply": final_text,
                 "current_url": page.url,
