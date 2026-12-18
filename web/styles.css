@@ -276,3 +276,39 @@ input:hover, select:hover, textarea:hover { border-color: #526785; }
   .lab-result-row { grid-template-columns: 1fr; }
   .lab-result-status { text-align: right; }
 }
+
+
+/* Compact health results and model picker in the chat composer */
+.lab-compact-note { margin: -10px 0 14px; color: var(--muted); font-size: 10px; }
+.lab-control-panel { padding: 14px; }
+.lab-security-note { display: none; }
+.lab-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  min-height: 34px;
+}
+.lab-result-model { font-size: 10px; }
+.lab-result-status { font-size: 10px; white-space: nowrap; }
+.lab-result-row[data-state="success"] { border-color: #28775e; background: #103328; }
+.lab-result-row[data-state="success"] .lab-result-status { color: #78e7bb; }
+.lab-result-row[data-state="error"] { border-color: #75434c; }
+.lab-result-row[data-state="error"] .lab-result-status { color: #ffaaaa; }
+.lab-summary { margin-top: 10px; padding: 8px 11px; border-radius: 8px; font-size: 11px; }
+.chat-model-select {
+  width: auto;
+  max-width: 190px;
+  min-width: 120px;
+  min-height: 39px;
+  padding: 7px 28px 7px 9px;
+  font-size: 10px;
+  flex: 0 1 190px;
+}
+.composer { flex-wrap: wrap; }
+.composer textarea { flex: 1 1 180px; min-width: 0; }
+@media (max-width: 560px) {
+  .chat-model-select { max-width: 100%; flex: 1 1 100%; }
+}
