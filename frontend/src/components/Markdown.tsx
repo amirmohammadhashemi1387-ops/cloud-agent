@@ -59,6 +59,8 @@ function parse(src: string): ReactNode[] {
     const line = lines[i];
     const k = `b${key++}`;
     if (!line.trim()) { i++; continue; }
+    const image = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)\)$/);
+    if (image) { blocks.push(<img key={k} src={image[2]} alt={image[1]} loading="lazy" className="max-h-[520px] max-w-full rounded-lg object-contain" />); i++; continue; }
 
     const fence = line.match(/^\s*(```+|~~~+)\s*([\w+#.-]*)/);
     if (fence) {
