@@ -536,19 +536,42 @@ select.input option { background: var(--surface); color: var(--fg); }
 
 /* Compact chat composer: expand on interaction, keep attachments above it. */
 .composer-mini {
-  padding: 5px 8px;
-  gap: 6px;
+  padding: 3px 6px;
+  gap: 3px;
   transition: padding .18s ease, box-shadow .18s ease;
 }
 .composer-mini textarea {
-  min-height: 34px !important;
-  max-height: 72px !important;
-  padding-block: 5px !important;
-  font-size: 14px;
+  min-height: 27px !important;
+  max-height: 54px !important;
+  padding-block: 3px !important;
+  font-size: 13px;
 }
 .composer-mini > div {
-  padding-top: 2px !important;
-  padding-bottom: 3px !important;
+  padding-top: 1px !important;
+  padding-bottom: 1px !important;
+  gap: 5px !important;
+}
+.composer-mini .btn,
+.composer-mini .model-picker-trigger {
+  min-height: 29px !important;
+  height: 29px;
+  padding-inline: 8px;
+  font-size: 11px;
+}
+.composer-mini .btn-icon {
+  width: 29px !important;
+  min-height: 29px !important;
+  height: 29px;
+  padding: 0;
+}
+.composer-mini .thinking-control {
+  min-height: 27px;
+  padding: 2px;
+}
+.composer-mini .thinking-option {
+  min-height: 23px;
+  padding-inline: 6px;
+  font-size: 10px;
 }
 .composer-expanded {
   padding: 9px;
@@ -735,9 +758,13 @@ select.input option { background: var(--surface); color: var(--fg); }
 
 
 /* Mobile provider selector: compact trigger + themed, accessible popover. */
+.provider-select-wrap {
+  position: relative;
+  z-index: 90;
+}
 .provider-select-mobile {
   position: relative;
-  z-index: 25;
+  z-index: 100;
   min-width: 0;
 }
 .provider-select-trigger {
@@ -773,6 +800,7 @@ select.input option { background: var(--surface); color: var(--fg); }
 .provider-select-chevron.is-open { transform: rotate(180deg); }
 .provider-select-menu {
   position: absolute;
+  z-index: 110;
   inset-inline: 0;
   top: calc(100% + 8px);
   z-index: 60;
