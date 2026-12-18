@@ -36,17 +36,79 @@ function credentials() {
 }
 
 async function apiRequest(path, options = {}) {
-  const response = await fetch(path, { ...options, cache: "no-store" });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 75_000);
+  let response;
+  try {
+    response = await fetch(path, { ...options, cache: "no-store", signal: controller.signal });
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("درخواست بیش از زمان مجاز طول کشید؛ وضعیت سرویس یا مدل را بررسی کن.");
+    throw new Error("ارتباط با سرور برقرار نشد؛ اتصال اینترنت و وضعیت سرویس را بررسی کن.");
+  } finally {
+    clearTimeout(timeoutId);
+  }
   if (!response.ok) {
     let message = `درخواست ناموفق بود (${response.status}).`;
-    try {
-      const payload = await response.json();
-      message = payload.detail || payload.error || message;
-    } catch { /* keep fallback */ }
+    const raw = await response.text().catch(() => "");
+    if (raw) {
+      try {
+        const payload = JSON.parse(raw);
+        message = payload.detail || payload.error || message;
+      } catch {
+        message = raw.slice(0, 400) || message;
+      }
+    }
     throw new Error(message);
   }
   return response;
 }
+
+// Each provider test uses only the API key entered for that exact provider.
+document.querySelectorAll("[data-provider-test]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const providerId = button.dataset.providerTest;
+    const keyInput = document.querySelector(`#testKey-${providerId}`);
+    const modelInput = document.querySelector(`#testModel-${providerId}`);
+    const status = document.querySelector(`#testStatus-${providerId}`);
+    const config = providerDefaults[providerId];
+    const apiKey = keyInput.value.trim();
+    const model = modelInput.value.trim();
+    if (!apiKey) {
+      status.textContent = "کلید را وارد کن";
+      status.dataset.state = "error";
+      return;
+    }
+    if (!model) {
+      status.textContent = "نام مدل را وارد کن";
+      status.dataset.state = "error";
+      return;
+    }
+    setBusy(button, true, "در حال آزمایش...");
+    status.textContent = "در حال اتصال و ارسال پیام آزمایشی...";
+    status.dataset.state = "pending";
+    try {
+      const response = await apiRequest("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          api_key: apiKey,
+          base_url: config.baseUrl,
+          model,
+          message: "Reply with exactly: OK",
+          history: [],
+        }),
+      });
+      const result = await response.json();
+      status.textContent = result.reply ? "اتصال و پاسخ چت موفق بود" : "اتصال برقرار شد؛ پاسخ خالی بود";
+      status.dataset.state = result.reply ? "success" : "error";
+    } catch (error) {
+      status.textContent = error.message;
+      status.dataset.state = "error";
+    } finally {
+      setBusy(button, false);
+    }
+  });
+});
 
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
