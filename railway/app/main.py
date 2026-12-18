@@ -239,6 +239,16 @@ async def chat(
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
             clean_history.append({"role": item["role"], "content": item["content"][:8_000]})
 
+    # Groq GPT-OSS models are text-only. Fail early with a clear explanation
+    # instead of forwarding image_url content and surfacing a generic provider 502.
+    provider_host_for_capability = (urlsplit(base_url).hostname or "").lower()
+    has_image = any((uploaded.content_type or "").lower().startswith("image/") for uploaded in files)
+    if has_image and provider_host_for_capability == "api.groq.com" and model.strip().lower().startswith("openai/gpt-oss"):
+        raise HTTPException(
+            status_code=415,
+            detail="مدل‌های Groq GPT-OSS ورودی تصویر را پشتیبانی نمی‌کنند. برای تحلیل عکس، یک مدل دارای قابلیت Vision انتخاب کن.",
+        )
+
     content_parts: list[dict[str, Any]] = [{"type": "text", "text": message or "لطفاً فایل پیوست‌شده را بررسی کن."}]
     total_bytes = 0
     for uploaded in files:
@@ -345,6 +355,18 @@ async def chat(
             **getattr(request.state, "log_details", {}),
             "error_type": error_type,
         }
+        if isinstance(exc, BadRequestError):
+            # Record only provider validation metadata; never log prompts, file data,
+            # authorization headers, or API keys.
+            logger.warning(
+                "Chat provider rejected request request_id=%s provider=%s model=%s status=%s code=%s param=%s",
+                getattr(request.state, "request_id", "unknown"),
+                provider_host or "custom",
+                model[:120],
+                getattr(exc, "status_code", None),
+                getattr(exc, "code", None),
+                getattr(exc, "param", None),
+            )
         logger.exception(
             "Chat provider request failed request_id=%s provider=%s model=%s error_type=%s after %.2fs",
             getattr(request.state, "request_id", "unknown"),
@@ -774,6 +796,14 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 final_text = "به سقف تعداد مراحل نسخه اولیه رسیدیم. بخشی از کار ممکن است انجام شده باشد؛ وضعیت را بررسی کن."
 
             browser_stage = "browser_result_metadata"
+            # When the user explicitly asks for an image/screenshot, return an actual
+            # browser capture as Markdown data URI so the chat renderer displays it.
+            image_requested = bool(re.search(r"(عکس|تصویر|اسکرین.?شات|screenshot|screen shot|send (?:me )?(?:the )?image|show (?:me )?(?:the )?image)", body.task, re.IGNORECASE))
+            if image_requested and page.url != "about:blank":
+                browser_stage = "browser_screenshot"
+                screenshot = await page.screenshot(type="jpeg", quality=65, full_page=False)
+                screenshot_b64 = base64.b64encode(screenshot).decode("ascii")
+                final_text = (final_text.rstrip() + "\\n\\n![تصویر صفحه] (data:image/jpeg;base64," + screenshot_b64 + ")").replace("![تصویر صفحه] (", "![تصویر صفحه](")
             return {
                 "reply": final_text,
                 "current_url": page.url,
