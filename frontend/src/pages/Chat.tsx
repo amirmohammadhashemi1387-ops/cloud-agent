@@ -31,7 +31,7 @@ function AssistantMessage({ m }: { m: ChatMessage }) {
             <span className="text-[14px]">{t("chat.processing")}</span>
           </div>
         )}
-        {m.state === "error" && (
+        {m.state === "error" && !m.files?.length && (
           <div role="alert" className="flex items-start gap-2.5 rounded-[var(--radius)] border p-3 text-[14px]" style={{ borderColor: "color-mix(in srgb, var(--danger) 45%, transparent)", background: "var(--danger-soft)", color: "var(--fg)" }}>
             <Icon name="alert" size={18} style={{ color: "var(--danger)", marginTop: 2 }} />
             <span><ErrorText error={m.error} /></span>
