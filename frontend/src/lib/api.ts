@@ -127,7 +127,7 @@ export async function sendChat(
   form.append("message", message);
   form.append("history", JSON.stringify(history));
   for (const file of files) form.append("files", file, file.name);
-  const res = await request("/api/chat", { method: "POST", body: form }, { ...opts, secrets: [c.apiKey], timeoutMs: 120_000 });
+  const res = await request("/api/chat", { method: "POST", body: form }, { ...opts, secrets: [c.apiKey], timeoutMs: 180_000 });
   const data = await res.json();
   return typeof data.reply === "string" ? data.reply : "";
 }
@@ -156,7 +156,7 @@ export async function runBrowserTask(
   const res = await request(
     "/api/browser/task",
     json({ api_key: c.apiKey, base_url: c.baseUrl || null, model: c.model, task, start_url: startUrl }),
-    { ...opts, secrets: [c.apiKey], timeoutMs: 120_000 },
+    { ...opts, secrets: [c.apiKey], timeoutMs: 210_000 },
   );
   return res.json();
 }
@@ -196,6 +196,7 @@ export function describeError(e: unknown, t: (k: MessageKey, v?: Record<string, 
     if (/^(BadRequest|UnprocessableEntity)Error$/.test(cls)) return t("err.badRequest");
     return t("err.provider", { name: cls });
   }
+  if (e.status === 504) return t("err.timeout");
   if (e.status === 503 || e.status === 401) return t("err.unconfigured");
   if (e.status === 413) return t("err.tooLarge");
   if (e.status === 415) return e.detail || t("err.unsupported");

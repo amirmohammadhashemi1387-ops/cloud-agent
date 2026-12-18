@@ -23,7 +23,7 @@ from playwright.async_api import Browser, Page, Route, async_playwright
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_DOCUMENT_CHARS = 55_000
-MAX_BROWSER_STEPS = 8
+MAX_BROWSER_STEPS = 4
 MAX_PAGE_TEXT = 14_000
 SHARED_SECRET = os.getenv("AGENT_SHARED_SECRET", "")
 
@@ -67,7 +67,7 @@ def get_ai_client(api_key: str, base_url: str | None) -> AsyncOpenAI:
     # including chat, browser and file-edit routes (not only model discovery).
     clean_base_url = validate_provider_base_url(base_url)
 
-    return AsyncOpenAI(api_key=key, base_url=clean_base_url, timeout=60.0, max_retries=1)
+    return AsyncOpenAI(api_key=key, base_url=clean_base_url, timeout=150.0, max_retries=0)
 
 
 class ModelsRequest(BaseModel):
@@ -606,6 +606,8 @@ async def browser_task(body: BrowserTaskRequest, _: None = Depends(require_inter
             for _step in range(MAX_BROWSER_STEPS):
                 completion = await client.chat.completions.create(
                     model=body.model,
+                    timeout=40.0,
+                    max_retries=0,
                     messages=messages,
                     tools=BROWSER_TOOLS,
                     tool_choice="auto",
