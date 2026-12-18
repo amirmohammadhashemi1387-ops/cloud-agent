@@ -169,3 +169,12 @@ input:hover, select:hover, textarea:hover { border-color: #526785; }
   .model-picker { grid-template-columns: 1fr; }
   .model-picker .secondary-button { width: 100%; }
 }
+
+
+/* Safe local provider detection */
+.detect-provider-button {
+  width: 100%;
+  margin-top: 10px;
+}
+.provider-tools { display: grid; gap: 5px; }
+#providerDetectStatus { margin-top: 5px; }
