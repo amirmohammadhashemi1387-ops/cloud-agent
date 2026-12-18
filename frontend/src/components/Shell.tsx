@@ -13,6 +13,7 @@ export const NAV: Record<RouteId, { icon: IconName; label: MessageKey }> = {
   providers: { icon: "plug", label: "nav.providers" },
   files: { icon: "file", label: "nav.files" },
   settings: { icon: "settings", label: "nav.settings" },
+  logs: { icon: "info", label: "nav.logs" },
 };
 
 function NavList({ route, onNavigate, layoutId }: { route: RouteId | "notfound"; onNavigate?: () => void; layoutId: string }) {

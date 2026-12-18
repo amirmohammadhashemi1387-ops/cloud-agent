@@ -204,3 +204,26 @@ export function describeError(e: unknown, t: (k: MessageKey, v?: Record<string, 
   if (e.detail && e.status >= 400 && e.status < 500) return e.detail; // backend validation text, shown as-is
   return t("err.http", { status: e.status });
 }
+
+
+export interface SystemLogEntry {
+  timestamp: string;
+  service: string;
+  category: "chat" | "browser" | "files" | "providers" | "system";
+  method: string;
+  status: number;
+  duration_ms: number;
+  code: string;
+}
+
+export async function fetchSystemLogs(signal?: AbortSignal): Promise<SystemLogEntry[]> {
+  const response = await request("/api/logs", { method: "GET" }, { signal, timeoutMs: 12_000 });
+  const payload = await response.json();
+  return Array.isArray(payload.logs) ? payload.logs.filter((item: unknown): item is SystemLogEntry => {
+    if (!item || typeof item !== "object") return false;
+    const row = item as Record<string, unknown>;
+    return typeof row.timestamp === "string" && typeof row.service === "string" &&
+      typeof row.category === "string" && typeof row.method === "string" &&
+      typeof row.status === "number" && typeof row.duration_ms === "number" && typeof row.code === "string";
+  }) : [];
+}

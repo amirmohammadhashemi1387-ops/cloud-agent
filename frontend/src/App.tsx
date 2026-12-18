@@ -12,6 +12,7 @@ import Chat from "@/pages/Chat";
 import Providers from "@/pages/Providers";
 import Files from "@/pages/Files";
 import Settings from "@/pages/Settings";
+import Logs from "@/pages/Logs";
 import NotFound from "@/pages/NotFound";
 
 function Router() {
@@ -30,6 +31,7 @@ function Router() {
       {route === "providers" && <Providers />}
       {route === "files" && <Files />}
       {route === "settings" && <Settings />}
+      {route === "logs" && <Logs />}
       {route === "notfound" && <NotFound />}
     </Shell>
   );
