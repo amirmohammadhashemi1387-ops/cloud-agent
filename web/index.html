@@ -45,6 +45,8 @@
           <option value="gemini">Google Gemini (سازگار با OpenAI)</option>
           <option value="custom">سازگار با OpenAI (سفارشی)</option>
         </select>
+        <button id="detectProvider" class="secondary-button detect-provider-button" type="button">تشخیص خودکار ارائه‌دهنده از روی کلید</button>
+        <p id="providerDetectStatus" class="field-hint" aria-live="polite">کلید فقط در همین صفحه بررسی می‌شود؛ برای تشخیص، به سرویس‌های دیگر ارسال نمی‌شود.</p>
 
         <label for="baseUrl">Base URL</label>
         <input id="baseUrl" type="url" dir="ltr" value="https://api.openai.com/v1" autocomplete="off" />
