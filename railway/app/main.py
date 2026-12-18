@@ -680,7 +680,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             # Also detect a URL embedded directly in the task text.
             requested_url = body.start_url
             if not requested_url:
-                url_match = re.search(r"(?:https?://)?(?:www\.)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s<>"']*)?", body.task)
+                url_match = re.search(r"(?:https?://)?(?:www\.)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s<>\"']*)?", body.task)
                 if url_match:
                     requested_url = url_match.group(0).rstrip(".,;:!?)]}")
                     if not requested_url.startswith(("http://", "https://")):
