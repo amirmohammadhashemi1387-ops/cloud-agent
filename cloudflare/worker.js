@@ -1,5 +1,6 @@
 const ALLOWED_API_PATHS = new Set([
   "/api/health",
+  "/api/models",
   "/api/chat",
   "/api/browser/task",
   "/api/files/edit",
