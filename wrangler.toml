@@ -5,6 +5,23 @@ compatibility_date = "2026-12-18"
 [vars]
 AGENT_API_URL = "https://cloud-agent-production-cfc3d47f.up.railway.app"
 
+# Per-Worker, per-location limits: defense in depth, not a strict global quota.
+[[ratelimits]]
+name = "AGENT_LIMITER"
+namespace_id = "2026121901001"
+
+[ratelimits.simple]
+limit = 20
+period = 60
+
+[[ratelimits]]
+name = "LOGS_LIMITER"
+namespace_id = "2026121901002"
+
+[ratelimits.simple]
+limit = 5
+period = 60
+
 [assets]
 directory = "./web"
 binding = "ASSETS"
