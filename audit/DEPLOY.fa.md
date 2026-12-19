@@ -27,6 +27,13 @@ python tests/ui.py
 
 Node 22 و Python 3.12 توصیه می‌شود. قبل از commit، فایل ساخته شده web/index.html و فایل‌های محلی را stage نکنید. برای خروجی GitHub پس از پذیرش workflow در شاخه پیش‌فرض: Actions → Verify and package Cloud Agent sources → Run workflow → Artifacts → cloud-agent-sources. نیازمند دسترسی GitHub و محدود به زمان نگهداری است. برای لینک دائمی پس از مجوز، ZIP را به Release مخزن پیوست کنید.
 
+## محافظت‌های اجباری در این کاندید
+
+- Worker برای همه POSTهای API به دو binding محدودکننده نیاز دارد؛ در غیر این صورت پاسخ 503 می‌دهد. محدودیت‌ها در هر محل Cloudflare تقریبی‌اند و جایگزین WAF rate limiting سراسری نیستند.
+- /api/logs فقط با JWT معتبر Cloudflare Access و audience مخصوص Logs باز می‌شود. در Worker متغیرهای `CF_ACCESS_TEAM_DOMAIN` و `CF_ACCESS_LOGS_AUD` باید تنظیم شوند و یک Access application برای همان مسیر با سیاست Allow محدود به ایمیل مدیر ساخته شود. تا آن زمان مسیر عمداً بسته است.
+- /api/browser/task عمداً 503 می‌دهد. در این نسخه Chromium هنوز با `--no-sandbox` در فرایند Backend اجرا می‌شود؛ بازکردن آن قبل از انتقال مرورگر به سرویس جدا و ایزوله، امن تلقی نمی‌شود.
+- Worker محدودیت egress سطح شبکه برای Railway ایجاد نمی‌کند. Browser تا آماده‌شدن sandbox جداگانه خاموش می‌ماند؛ برای Providerهای سفارشی نیز `AGENT_PROVIDER_HOSTS` را فقط مدیر باید تنظیم کند.
+
 ## نام تنظیمات (بدون مقدار)
 
 - Railway: AGENT_SHARED_SECRET، PORT، AGENT_PROVIDER_HOSTS (اختیاری، میزبان‌های سفارشی مورد اعتماد، جداشده با کاما، بدون scheme/path).
