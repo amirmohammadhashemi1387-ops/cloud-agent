@@ -76,6 +76,8 @@ jobs:
           cp frontend/dist/index.html web/index.html
           rm -rf .integration
           rm -f .github/workflows/apply-cloud-agent-zips.yml
+          # GitHub Actions' token lacks workflows permission; add this workflow separately via the GitHub contents API.
+          rm -f .github/workflows/audit-package.yml
           git add -A
           git diff --cached --check
           git config user.name "github-actions[bot]"
