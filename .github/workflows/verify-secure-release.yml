@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - integrate/cloud-agent-zips-20261219
+      - integrate/cloud-agent-gemini-compat-20261219
     paths:
       - "cloudflare/**"
       - "frontend/**"

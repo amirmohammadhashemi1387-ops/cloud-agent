@@ -152,6 +152,17 @@ def validate_provider_base_url(base_url: str | None) -> str | None:
     return clean
 
 
+def normalize_provider_model(base_url: str | None, model: str) -> str:
+    """Normalize Gemini REST resource IDs for its OpenAI-compatible Chat Completions endpoint."""
+    clean_model = model.strip()
+    if not clean_model:
+        raise HTTPException(status_code=400, detail="شناسه مدل معتبر نیست.")
+    host = (urlsplit(base_url or "https://api.openai.com/v1").hostname or "").lower()
+    if host == "generativelanguage.googleapis.com" and clean_model.startswith("models/"):
+        return clean_model.removeprefix("models/")
+    return clean_model
+
+
 class ChatRequest(BaseModel):
     api_key: str = Field(min_length=1, max_length=500)
     base_url: str | None = Field(default=None, max_length=500)
@@ -228,7 +239,11 @@ async def list_models(body: ModelsRequest, _: None = Depends(require_internal_au
     try:
         response = await client.models.list()
         models = sorted(
-            {item.id for item in response.data if getattr(item, "id", None)},
+            {
+                normalize_provider_model(body.base_url, item.id)
+                for item in response.data
+                if getattr(item, "id", None)
+            },
             key=str.casefold,
         )
         return {"models": models, "count": len(models)}
@@ -238,13 +253,16 @@ async def list_models(body: ModelsRequest, _: None = Depends(require_internal_au
         await client.close()
 
 
-def supports_reasoning_effort(base_url: str, model: str) -> bool:
-    host = (urlsplit(base_url).hostname or "api.openai.com").lower()
-    model_id = model.strip().lower()
+def supports_reasoning_effort(base_url: str | None, model: str) -> bool:
+    host = (urlsplit(base_url or "https://api.openai.com/v1").hostname or "api.openai.com").lower()
+    model_id = normalize_provider_model(base_url, model).lower()
     if host == "api.openai.com":
         return model_id in {"o1", "o3", "o4"} or model_id.startswith(("o1-", "o3-", "o4-", "gpt-5"))
     if host == "api.groq.com":
         return model_id in {"openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b"}
+    if host == "generativelanguage.googleapis.com":
+        # Gemini 2.5, Gemini 3, and Gemini 4 have documented reasoning-effort mappings.
+        return bool(re.match(r"^gemini-(?:2\.5|3(?:[.-]|$)|4(?:[.-]|$)|helium(?:$|[.-]))", model_id))
     return False
 
 
@@ -351,7 +369,7 @@ async def chat(
     request_started = time.monotonic()
     try:
         completion_args: dict[str, Any] = {
-            "model": model,
+            "model": normalize_provider_model(base_url, model),
             "messages": messages,
             "temperature": 0.3,
             "max_tokens": max_tokens,
@@ -468,6 +486,7 @@ async def edit_file(
     if len(original_text) > MAX_DOCUMENT_CHARS:
         raise HTTPException(status_code=413, detail="متن فایل برای نسخه اولیه بیش از حد طولانی است.")
 
+    model = normalize_provider_model(base_url, model)
     client = get_ai_client(api_key, base_url or None)
     try:
         completion = await client.chat.completions.create(
@@ -756,6 +775,7 @@ class BrowserTaskRequest(BaseModel):
 
 @app.post("/api/browser/task")
 async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Depends(require_internal_auth)) -> dict[str, Any]:
+    model = normalize_provider_model(body.base_url, body.model)
     client = get_ai_client(body.api_key, body.base_url)
     action_log: list[str] = []
     browser: Browser | None = None
@@ -816,7 +836,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             for _step in range(MAX_BROWSER_STEPS):
                 browser_stage = "provider_request"
                 completion_args: dict[str, Any] = {
-                    "model": body.model,
+                    "model": model,
                     "timeout": 40.0,
                     "messages": messages,
                     "tools": BROWSER_TOOLS,
@@ -826,7 +846,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                     "tool_choice": "required" if _step == 0 else "auto",
                     "temperature": 0.1,
                 }
-                if supports_reasoning_effort(body.base_url or "", body.model):
+                if supports_reasoning_effort(body.base_url, model):
                     completion_args["reasoning_effort"] = "medium" if body.thinking_level == "normal" else body.thinking_level
                     if (urlsplit(body.base_url or "").hostname or "api.openai.com").lower() == "api.openai.com":
                         completion_args.pop("temperature", None)
