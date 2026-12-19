@@ -30,22 +30,23 @@
 }
 .app-shell { isolation: isolate; }
 .app-sidebar {
-  background: linear-gradient(180deg, rgba(16, 25, 43, .97), rgba(10, 16, 29, .96));
+  background: linear-gradient(180deg, var(--surface), var(--bg-sunken));
+  color: var(--fg);
   border-color: var(--line) !important;
-  box-shadow: 12px 0 42px rgba(0, 0, 0, .13);
+  box-shadow: 12px 0 42px color-mix(in srgb, var(--fg) 7%, transparent);
 }
 .app-brand {
   min-height: 72px;
   padding: 12px 10px;
   border: 1px solid var(--line);
   border-radius: 17px;
-  background: linear-gradient(135deg, rgba(130, 166, 255, .10), rgba(20, 33, 54, .62));
+  background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--surface-2) 85%, transparent));
 }
 .app-topbar {
   min-height: var(--topbar-h);
-  background: rgba(10, 16, 29, .78) !important;
+  background: var(--glass) !important;
   border-color: var(--line) !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--fg) 7%, transparent);
 }
 .app-main { min-width: 0; }
 .nav-item {
@@ -114,8 +115,8 @@
 }
 .home-live-pulse {
   width: 8px; height: 8px; border-radius: 50%;
-  background: #64ddb2;
-  box-shadow: 0 0 0 5px rgba(100, 221, 178, .12), 0 0 18px rgba(100, 221, 178, .55);
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--accent-soft), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .home-hero h1 {
   margin-top: 16px;
@@ -269,3 +270,9 @@
   .home-orbit { animation: none; }
   .home-quick-card, .panel, .btn { transition: none; }
 }
+
+/* Keep the refreshed shell legible with every selectable theme, not only Midnight. */
+[data-theme]:not([data-theme="midnight"]) .app-sidebar { background: linear-gradient(180deg, var(--surface), var(--bg-sunken)); }
+[data-theme]:not([data-theme="midnight"]) .app-topbar { background: var(--glass) !important; }
+[data-theme]:not([data-theme="midnight"]) .app-brand { background: linear-gradient(135deg, var(--accent-soft), var(--surface-2)); }
+[data-theme]:not([data-theme="midnight"]) .nav-item[aria-current="page"] { color: var(--fg); }
