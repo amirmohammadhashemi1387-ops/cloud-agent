@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type RouteId = "home" | "chat" | "providers" | "files" | "settings" | "logs";
-export const ROUTES: RouteId[] = ["home", "chat", "providers", "files", "settings", "logs"];
+export type RouteId = "home" | "chat" | "browser" | "providers" | "files" | "settings" | "logs";
+export const ROUTES: RouteId[] = ["home", "chat", "browser", "providers", "files", "settings", "logs"];
 
 /** Hash routing keeps deep links and refresh working on a static Worker asset host. */
 function parse(hash: string): RouteId | "notfound" {

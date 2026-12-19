@@ -22,7 +22,11 @@ from docx import Document
 from pypdf import PdfReader
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import Response
-from openai import AsyncOpenAI, BadRequestError
+from zipfile import ZipFile
+import httpx
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from openai import AsyncOpenAI, APITimeoutError
 from pydantic import BaseModel, Field, field_validator
 from playwright.async_api import Browser, Page, Route, async_playwright
 
@@ -53,6 +57,37 @@ app = FastAPI(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    return JSONResponse({"detail": "ورودی نامعتبر است؛ نوع و اندازهٔ فیلدها را بررسی کنید."}, status_code=422)
+
+
+def provider_error(exc: Exception) -> HTTPException:
+    status = getattr(exc, "status_code", None)
+    code = getattr(exc, "code", None)
+    if isinstance(exc, (TimeoutError, APITimeoutError)) or status in (408, 504):
+        return HTTPException(504, "مهلت پاسخ مدل تمام شد.")
+    if status == 402 or code in ("insufficient_quota", "billing_hard_limit_reached"):
+        return HTTPException(402, "اعتبار حساب ارائه‌دهنده را بررسی کنید.")
+    if status in (401, 403):
+        return HTTPException(403, "کلید یا مجوز مدل معتبر نیست.")
+    if status == 404 or code == "model_not_found":
+        return HTTPException(404, "شناسه مدل یا مسیر ارائه‌دهنده پیدا نشد.")
+    if status == 429:
+        return HTTPException(429, "تعداد درخواست‌ها زیاد است؛ کمی بعد امتحان کنید.")
+    if getattr(exc, "param", None) in ("tools", "tool_choice"):
+        return HTTPException(422, "مدل درخواست ابزار را نپذیرفت. مدل دارای Function Calling انتخاب کنید.")
+    if status in (400, 422):
+        return HTTPException(400, "مدل ورودی یا پارامترها را نپذیرفت.")
+    return HTTPException(502, "پاسخ معتبر دریافت نشد. وضعیت سرویس را بررسی کنید.")
+
+
+PROVIDER_HOSTS = {
+    "api.openai.com", "openrouter.ai", "api.groq.com", "api.together.xyz",
+    "api.deepseek.com", "api.mistral.ai", "api.cerebras.ai", "generativelanguage.googleapis.com",
+} | {x.strip().lower() for x in os.getenv("AGENT_PROVIDER_HOSTS", "").split(",") if x.strip()}
+
+
 def require_internal_auth(authorization: str | None = Header(default=None)) -> None:
     """Only the Cloudflare Worker should be allowed to call this service."""
     if not SHARED_SECRET:
@@ -77,7 +112,9 @@ def get_ai_client(api_key: str, base_url: str | None) -> AsyncOpenAI:
     # including chat, browser and file-edit routes (not only model discovery).
     clean_base_url = validate_provider_base_url(base_url)
 
-    return AsyncOpenAI(api_key=key, base_url=clean_base_url, timeout=150.0, max_retries=0)
+    return AsyncOpenAI(api_key=key, base_url=clean_base_url or "https://api.openai.com/v1",
+                       http_client=httpx.AsyncClient(follow_redirects=False, trust_env=False),
+                       timeout=90.0, max_retries=0)
 
 
 class ModelsRequest(BaseModel):
@@ -89,7 +126,13 @@ def validate_provider_base_url(base_url: str | None) -> str | None:
     clean = (base_url or "").strip() or None
     if not clean:
         return None
-    parsed = urlsplit(clean)
+    try:
+        parsed = urlsplit(clean)
+        if (parsed.hostname not in PROVIDER_HOSTS or parsed.port not in (None, 443)
+                or "@" in parsed.netloc or parsed.query or parsed.fragment or "\\" in clean):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(400, "میزبان مجاز نیست؛ فهرست AGENT_PROVIDER_HOSTS را بررسی کنید.") from None
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise HTTPException(status_code=400, detail="Base URL باید HTTPS معتبر باشد و اطلاعات ورود داخل آن نباشد.")
     host = parsed.hostname.rstrip(".").lower()
@@ -104,7 +147,7 @@ def validate_provider_base_url(base_url: str | None) -> str | None:
             addresses = [ipaddress.ip_address(record[4][0]) for record in records]
         except socket.gaierror:
             raise HTTPException(status_code=400, detail="دامنه Base URL قابل شناسایی نیست.") from None
-    if not addresses or any(not address.is_global for address in addresses):
+    if not addresses or any(not address.is_global or address.is_multicast for address in addresses):
         raise HTTPException(status_code=400, detail="Base URL باید به یک میزبان عمومی اینترنتی اشاره کند.")
     return clean
 
@@ -181,8 +224,7 @@ async def api_health(_: None = Depends(require_internal_auth)) -> dict[str, str]
 
 @app.post("/api/models")
 async def list_models(body: ModelsRequest, _: None = Depends(require_internal_auth)) -> dict[str, Any]:
-    base_url = validate_provider_base_url(body.base_url)
-    client = get_ai_client(body.api_key, base_url)
+    client = get_ai_client(body.api_key, body.base_url)
     try:
         response = await client.models.list()
         models = sorted(
@@ -191,11 +233,7 @@ async def list_models(body: ModelsRequest, _: None = Depends(require_internal_au
         )
         return {"models": models, "count": len(models)}
     except Exception as exc:
-        # Never log or return credentials or provider response bodies.
-        raise HTTPException(
-            status_code=502,
-            detail=f"دریافت فهرست مدل‌ها از ارائه‌دهنده ناموفق بود: {type(exc).__name__}",
-        ) from None
+        raise provider_error(exc) from None
     finally:
         await client.close()
 
@@ -239,15 +277,13 @@ async def chat(
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
             clean_history.append({"role": item["role"], "content": item["content"][:8_000]})
 
-    # Groq GPT-OSS models are text-only. Fail early with a clear explanation
-    # instead of forwarding image_url content and surfacing a generic provider 502.
-    provider_host_for_capability = (urlsplit(base_url).hostname or "").lower()
-    has_image = any((uploaded.content_type or "").lower().startswith("image/") for uploaded in files)
-    if has_image and provider_host_for_capability == "api.groq.com" and model.strip().lower().startswith("openai/gpt-oss"):
-        raise HTTPException(
-            status_code=415,
-            detail="مدل‌های Groq GPT-OSS ورودی تصویر را پشتیبانی نمی‌کنند. برای تحلیل عکس، یک مدل دارای قابلیت Vision انتخاب کن.",
-        )
+    if len(files) > 8:
+        raise HTTPException(413, "حداکثر هشت پیوست مجاز است.")
+    clean_base = validate_provider_base_url(base_url)
+    host = urlsplit(clean_base or "https://api.openai.com").hostname
+    if any((f.content_type or "").startswith("image/") for f in files):
+        if host == "api.groq.com" and model in {"llama-3.3-70b-versatile", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b"}:
+            raise HTTPException(415, "برای تحلیل عکس مدل دارای Vision انتخاب کنید.")
 
     content_parts: list[dict[str, Any]] = [{"type": "text", "text": message or "لطفاً فایل پیوست‌شده را بررسی کن."}]
     total_bytes = 0
@@ -258,9 +294,13 @@ async def chat(
         if total_bytes > 20 * 1024 * 1024 or len(raw) > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="حجم هر فایل حداکثر ۱۰ مگابایت و مجموع فایل‌ها حداکثر ۲۰ مگابایت است.")
         if not raw:
-            continue
+            raise HTTPException(400, "فایل خالی است.")
         mime = (uploaded.content_type or "application/octet-stream").lower()
         if mime.startswith("image/") and mime in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+            signatures = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff",
+                          "image/gif": (b"GIF87a", b"GIF89a"), "image/webp": b"RIFF"}
+            if not raw.startswith(signatures[mime]) or (mime == "image/webp" and raw[8:12] != b"WEBP"):
+                raise HTTPException(415, "نوع واقعی تصویر با فایل انتخابی مطابقت ندارد.")
             encoded = base64.b64encode(raw).decode("ascii")
             content_parts.append({
                 "type": "image_url",
@@ -269,6 +309,8 @@ async def chat(
             content_parts.append({"type": "text", "text": f"تصویر پیوست‌شده: {filename}"})
             continue
         suffix = Path(filename).suffix.lower()
+        if mime.startswith("image/") or suffix not in SUPPORTED_EXTENSIONS:
+            raise HTTPException(415, "نوع فایل پشتیبانی نمی‌شود.")
         if suffix == ".pdf":
             try:
                 decoded = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages)
@@ -284,21 +326,14 @@ async def chat(
                 decoded = raw.decode("utf-8-sig")
             except UnicodeDecodeError:
                 decoded = ""
-        if decoded and (suffix in {".pdf", ".docx"} or "text/" in mime or mime in {"application/json", "application/xml"} or suffix in TEXT_EXTENSIONS):
-            content_parts.append({"type": "text", "text": f"محتوای فایل {filename}:\n{decoded[:MAX_DOCUMENT_CHARS]}"})
-        else:
-            content_parts.append({
-                "type": "text",
-                "text": f"فایل «{filename}» با نوع {mime} پیوست شده است، اما این درگاه چت فقط تصویر و متن UTF-8 را مستقیماً به مدل می‌فرستد؛ محتوای باینری این فایل برای مدل قابل خواندن نیست.",
-            })
+        if not decoded.strip() or "\x00" in decoded:
+            raise HTTPException(415, "متن فایل قابل استخراج نیست.")
+        if len(decoded) > MAX_DOCUMENT_CHARS:
+            raise HTTPException(413, "متن فایل بیش از حد طولانی است.")
+        content_parts.append({"type": "text", "text": f"محتوای فایل {filename}:\n{decoded}"})
 
     client = get_ai_client(api_key, base_url or None)
-    provider_host = urlsplit(base_url).hostname if base_url.strip() else "openai"
-    request.state.log_details = {
-        "stage": "provider_completion",
-        "provider": (provider_host or "custom")[:120],
-        "model": model[:120],
-    }
+    request.state.log_details = {"stage": "provider_completion"}
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
@@ -347,35 +382,12 @@ async def chat(
                         chunks.append(f"![Generated image]({image_url})")
             answer = "\n\n".join(chunk for chunk in chunks if chunk)
         else:
-            answer = answer_content or "پاسخی از مدل دریافت نشد."
+            answer = answer_content or ""
+        if not answer.strip():
+            raise ValueError
         return {"reply": answer}
     except Exception as exc:
-        error_type = type(exc).__name__
-        request.state.log_details = {
-            **getattr(request.state, "log_details", {}),
-            "error_type": error_type,
-        }
-        if isinstance(exc, BadRequestError):
-            # Record only provider validation metadata; never log prompts, file data,
-            # authorization headers, or API keys.
-            logger.warning(
-                "Chat provider rejected request request_id=%s provider=%s model=%s status=%s code=%s param=%s",
-                getattr(request.state, "request_id", "unknown"),
-                provider_host or "custom",
-                model[:120],
-                getattr(exc, "status_code", None),
-                getattr(exc, "code", None),
-                getattr(exc, "param", None),
-            )
-        logger.exception(
-            "Chat provider request failed request_id=%s provider=%s model=%s error_type=%s after %.2fs",
-            getattr(request.state, "request_id", "unknown"),
-            provider_host or "custom",
-            model,
-            error_type,
-            time.monotonic() - request_started,
-        )
-        raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {error_type}") from None
+        raise provider_error(exc) from None
     finally:
         await client.close()
 
@@ -383,10 +395,13 @@ TEXT_EXTENSIONS = {
     ".txt", ".md", ".json", ".csv", ".py", ".js", ".ts", ".jsx", ".tsx",
     ".html", ".css", ".xml", ".yaml", ".yml", ".toml", ".sql", ".sh",
 }
-SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | {".docx"}
+SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | {".docx", ".pdf"}
 
 
 def extract_docx_text(raw: bytes) -> str:
+    with ZipFile(BytesIO(raw)) as archive:
+        if len(archive.infolist()) > 500 or sum(i.file_size for i in archive.infolist()) > 32 * 1024**2:
+            raise ValueError
     document = Document(BytesIO(raw))
     chunks: list[str] = []
     for paragraph in document.paragraphs:
@@ -430,6 +445,8 @@ async def edit_file(
 ) -> Response:
     filename = Path(file.filename or "uploaded-file.txt").name
     extension = Path(filename).suffix.lower()
+    if extension not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(415, "این پسوند پشتیبانی نمی‌شود.")
     raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="حداکثر حجم فایل در نسخه فعلی ۱۰ مگابایت است.")
@@ -446,6 +463,8 @@ async def edit_file(
     except Exception:
         raise HTTPException(status_code=415, detail="فایل دریافت شد، اما محتوای این قالب هنوز قابل استخراج نیست؛ فایل متنی UTF-8، PDF یا DOCX را امتحان کن.") from None
 
+    if not original_text.strip() or "\x00" in original_text:
+        raise HTTPException(415, "متن فایل قابل خواندن نیست.")
     if len(original_text) > MAX_DOCUMENT_CHARS:
         raise HTTPException(status_code=413, detail="متن فایل برای نسخه اولیه بیش از حد طولانی است.")
 
@@ -472,7 +491,7 @@ async def edit_file(
         )
         revised = (completion.choices[0].message.content or "").strip()
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"خطا از سمت ارائه‌دهنده مدل: {type(exc).__name__}") from None
+        raise provider_error(exc) from None
     finally:
         await client.close()
 
@@ -525,7 +544,7 @@ def validate_public_url(url: str) -> str:
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("فقط آدرس‌های عمومی HTTP و HTTPS مجاز هستند.")
-    if parsed.username or parsed.password:
+    if "@" in parsed.netloc or "\\" in url or parsed.port not in (None, 80, 443):
         raise ValueError("آدرس نباید شامل نام کاربری یا رمز عبور باشد.")
 
     host = parsed.hostname.rstrip(".").lower()
@@ -543,7 +562,7 @@ def validate_public_url(url: str) -> str:
             raise ValueError("دامنه قابل شناسایی نیست.") from None
 
     if not addresses or any(
-        address.is_private or address.is_loopback or address.is_link_local or address.is_reserved or address.is_multicast or address.is_unspecified
+        not address.is_global or address.is_private or address.is_loopback or address.is_link_local or address.is_reserved or address.is_multicast or address.is_unspecified
         for address in addresses
     ):
         raise ValueError("دسترسی مرورگر به شبکه‌های خصوصی یا داخلی مسدود است.")
@@ -551,13 +570,37 @@ def validate_public_url(url: str) -> str:
 
 
 async def guard_browser_route(route: Route) -> None:
-    request_url = route.request.url
+    # Fetch a bounded, inert resource at the validated address. Never let the
+    # browser resolve it again or replay cookies, forms or redirect chains.
+    req = route.request
     try:
-        validate_public_url(request_url)
-    except ValueError:
+        if req.method != "GET" or req.resource_type not in ("document", "stylesheet", "image"):
+            raise ValueError
+        parsed = urlsplit(await asyncio.to_thread(validate_public_url, req.url))
+        host = parsed.hostname or ""
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        records = await asyncio.to_thread(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
+        ip = ipaddress.ip_address(records[0][4][0])
+        if not ip.is_global or ip.is_multicast or ip.is_reserved:
+            raise ValueError
+        target = httpx.URL(req.url).copy_with(host=str(ip))
+        async with httpx.AsyncClient(trust_env=False, timeout=10) as client:
+            async with client.stream("GET", target, headers={"host": parsed.netloc, "accept-encoding": "identity"},
+                                     extensions={"sni_hostname": host}) as result:
+                mime = result.headers.get("content-type", "").split(";")[0].strip().lower()
+                allowed = {"document": {"text/html", "text/plain"}, "stylesheet": {"text/css"},
+                           "image": {"image/png", "image/jpeg", "image/webp", "image/gif"}}
+                if result.status_code != 200 or mime not in allowed[req.resource_type] or result.headers.get("content-encoding", "identity") != "identity":
+                    raise ValueError
+                data = bytearray()
+                async for chunk in result.aiter_raw():
+                    if len(data) + len(chunk) > 5 * 1024**2:
+                        raise ValueError
+                    data.extend(chunk)
+        await route.fulfill(status=200, content_type=result.headers["content-type"], body=bytes(data),
+                            headers={"content-security-policy": "script-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; connect-src 'none'"})
+    except Exception:
         await route.abort("blockedbyclient")
-        return
-    await route.continue_()
 
 
 BROWSER_TOOLS = [
@@ -631,7 +674,7 @@ async def execute_browser_tool(name: str, args: dict[str, Any], page: Page, acti
 
     if name == "browser_find_images":
         limit = max(1, min(int(args.get("limit", 6)), 8))
-        candidates = await page.locator("img").evaluate_all("""els => els.map(img => ({
+        candidates = await page.locator("img").evaluate_all("""els => els.slice(0, 200).map(img => ({
             src: img.currentSrc || img.src || img.getAttribute('data-src') || '',
             alt: img.alt || '',
             width: img.naturalWidth || img.width || 0,
@@ -641,7 +684,7 @@ async def execute_browser_tool(name: str, args: dict[str, Any], page: Page, acti
         seen: set[str] = set()
         for item in candidates:
             src = str(item.get("src", "")).strip()
-            if not src.startswith(("https://", "http://")):
+            if len(src) > 2048 or not src.startswith(("https://", "http://")):
                 continue
             if int(item.get("width", 0) or 0) < 160 or int(item.get("height", 0) or 0) < 120 or src in seen:
                 continue
@@ -665,9 +708,10 @@ async def execute_browser_tool(name: str, args: dict[str, Any], page: Page, acti
             "el => ({tag: el.tagName, type: el.getAttribute('type') || '', role: el.getAttribute('role') || '', text: (el.innerText || el.value || el.getAttribute('aria-label') || '').slice(0, 300), href: el.getAttribute('href') || ''})"
         )
         description = " ".join(str(info.get(key, "")) for key in ("type", "role", "text", "href"))
-        if info.get("type", "").lower() == "submit" or BLOCKED_ACTION_WORDS.search(description):
+        if info.get("tag") != "A" or not info.get("href") or BLOCKED_ACTION_WORDS.search(description):
             raise ValueError("این کلیک ممکن است اقدام نهایی یا حساس باشد؛ Agent اجازه انجام خودکار آن را ندارد.")
-        await locator.click(timeout=7_000)
+        target = await locator.evaluate("el => el.href")
+        await page.goto(validate_public_url(target), wait_until="domcontentloaded", timeout=10_000)
         try:
             await page.wait_for_load_state("domcontentloaded", timeout=3_000)
         except Exception:
@@ -686,7 +730,7 @@ async def execute_browser_tool(name: str, args: dict[str, Any], page: Page, acti
             "el => ({tag: el.tagName, type: el.getAttribute('type') || '', name: el.getAttribute('name') || '', placeholder: el.getAttribute('placeholder') || '', aria: el.getAttribute('aria-label') || '', autocomplete: el.getAttribute('autocomplete') || ''})"
         )
         field_description = " ".join(str(info.get(key, "")) for key in ("type", "name", "placeholder", "aria", "autocomplete"))
-        if info.get("type", "").lower() in {"password", "file", "hidden"} or SENSITIVE_FIELD_WORDS.search(field_description):
+        if info.get("type", "").lower() != "search" or SENSITIVE_FIELD_WORDS.search(field_description):
             raise ValueError("پرکردن فیلد رمز عبور، اطلاعات پرداخت یا داده حساس مجاز نیست.")
         await locator.fill(value, timeout=5_000)
         action_log.append(f"فیلد غیرحساس پر شد: {selector}")
@@ -716,10 +760,9 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
     action_log: list[str] = []
     browser: Browser | None = None
 
-    browser_started = time.monotonic()
     browser_stage = "playwright_startup"
     try:
-        async with async_playwright() as playwright:
+        async with asyncio.timeout(175), async_playwright() as playwright:
             browser_stage = "chromium_launch"
             browser = await playwright.chromium.launch(
                 headless=True,
@@ -728,7 +771,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             browser_stage = "browser_context"
             context = await browser.new_context(
                 viewport={"width": 1365, "height": 900},
-                accept_downloads=False,
+                accept_downloads=False, service_workers="block", java_script_enabled=False,
                 ignore_https_errors=False,
             )
             await context.route("**/*", guard_browser_route)
@@ -798,19 +841,13 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
 
                 if not response_message.tool_calls:
                     if _step == 0:
-                        final_text = (
-                            "صفحه در مرورگر باز شد، اما مدل هیچ ابزار مرورگری را فراخوانی نکرد. "
-                            "این مدل یا ارائه‌دهنده احتمالاً از Function Calling در این حالت پشتیبانی نمی‌کند؛ "
-                            "یک مدل سازگار با ابزارها انتخاب کن."
-                            if page.url != "about:blank"
-                            else
-                            "مدل هیچ ابزار مرورگری را فراخوانی نکرد؛ بنابراین هیچ کاری در مرورگر انجام نشد. "
-                            "احتمالاً مدل یا ارائه‌دهنده از Function Calling پشتیبانی نمی‌کند."
-                        )
+                        raise HTTPException(422, "ابزاری اجرا نشد. مدل دارای Function Calling انتخاب کنید.")
                     else:
                         final_text = response_message.content or "مدل پاسخ متنی برنگرداند."
                     break
 
+                if len(response_message.tool_calls) > 3:
+                    raise HTTPException(422, "تعداد ابزارهای درخواستی بیش از حد مجاز است.")
                 for tool_call in response_message.tool_calls:
                     browser_stage = "browser_tool_execution"
                     tool_name = tool_call.function.name
@@ -818,7 +855,8 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                         tool_args = json.loads(tool_call.function.arguments or "{}")
                         tool_result = await execute_browser_tool(tool_name, tool_args, page, action_log)
                     except Exception as exc:
-                        tool_result = f"عملیات انجام نشد: {str(exc)[:500]}"
+                        tool_result = "عملیات ناموفق یا غیرمجاز بود."
+                        action_log.append(tool_result)
                     messages.append(
                         {
                             "role": "tool",
@@ -835,7 +873,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
             screenshot_requested = bool(re.search(r"(اسکرین.?شات|screenshot|screen shot)", body.task, re.IGNORECASE))
             if image_requested and not screenshot_requested and page.url != "about:blank":
                 browser_stage = "browser_image_extraction"
-                image_items = await page.locator("img").evaluate_all("""els => els.map(img => ({
+                image_items = await page.locator("img").evaluate_all("""els => els.slice(0, 200).map(img => ({
                     src: img.currentSrc || img.src || img.getAttribute('data-src') || '',
                     alt: img.alt || '',
                     width: img.naturalWidth || img.width || 0,
@@ -845,7 +883,7 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 seen_image_urls: set[str] = set()
                 for item in image_items:
                     image_url = str(item.get("src", "")).strip()
-                    if not image_url.startswith(("https://", "http://")):
+                    if len(image_url) > 2048 or not image_url.startswith(("https://", "http://")):
                         continue
                     if int(item.get("width", 0) or 0) < 160 or int(item.get("height", 0) or 0) < 120 or image_url in seen_image_urls:
                         continue
@@ -870,42 +908,16 @@ async def browser_task(request: Request, body: BrowserTaskRequest, _: None = Dep
                 "actions": action_log,
                 "note": "مرورگر موقتی است؛ اطلاعات ورود و کوکی‌ها پس از پایان درخواست نگه‌داری نمی‌شوند.",
             }
-    except BadRequestError as exc:
-        error_type = type(exc).__name__
-        provider_host = urlsplit(body.base_url).hostname if body.base_url else "default"
-        request.state.log_details = {
-            "stage": browser_stage,
-            "error_type": error_type,
-            "provider": (provider_host or "custom")[:120],
-            "model": body.model[:120],
-        }
-        logger.warning(
-            "Browser provider rejected tool calling request_id=%s provider=%s model=%s status=%s",
-            getattr(request.state, "request_id", "unknown"),
-            provider_host or "default", body.model[:120], getattr(exc, "status_code", None),
-        )
-        raise HTTPException(
-            status_code=422,
-            detail="این مدل یا ارائه‌دهنده درخواست ابزار مرورگر را پشتیبانی نمی‌کند. مدلی با قابلیت Function Calling انتخاب کن."
-        ) from None
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except HTTPException:
+        raise
     except Exception as exc:
-        error_type = type(exc).__name__
-        provider_host = urlsplit(body.base_url).hostname if body.base_url else "default"
-        request.state.log_details = {
-            "stage": browser_stage,
-            "error_type": error_type,
-            "provider": (provider_host or "custom")[:120],
-            "model": body.model[:120],
-        }
-        logger.exception(
-            "Browser task failed request_id=%s stage=%s error_type=%s after %.2fs",
-            getattr(request.state, "request_id", "unknown"),
-            browser_stage, error_type, time.monotonic() - browser_started,
-        )
-        raise HTTPException(status_code=502, detail=f"اجرای مرورگر یا مدل با خطا روبه‌رو شد: {error_type} در مرحله {browser_stage}") from None
+        request.state.log_details = {"stage": browser_stage}
+        if browser_stage == "page_navigation":
+            raise HTTPException(400, "نشانی مجاز نیست یا صفحه در دسترس نیست.") from None
+        raise provider_error(exc) from None
     finally:
-        if browser is not None:
-            await browser.close()
-        await client.close()
+        try:
+            if browser is not None and browser.is_connected():
+                await browser.close()
+        finally:
+            await client.close()

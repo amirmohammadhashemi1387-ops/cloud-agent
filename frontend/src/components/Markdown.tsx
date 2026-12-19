@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react";
+import { memo, useState, useEffect, type ReactNode } from "react";
 import { useI18n } from "@/i18n";
 import { highlight } from "@/lib/highlight";
 import { CopyButton } from "./CopyButton";
@@ -50,6 +50,53 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 const isTableSep = (l: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
 const cells = (l: string) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
+function ImageResult({src, alt}: {src: string; alt: string}) {
+  const local = src.startsWith("data:");
+  const [show, setShow] = useState(local);
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!local) return;
+    const ctrl = new AbortController();
+    let objectUrl = "";
+    fetch(src, {signal: ctrl.signal}).then(r => r.blob()).then(blob => {
+      if (!ctrl.signal.aborted) setUrl(objectUrl = URL.createObjectURL(blob));
+    }).catch(() => { if (!ctrl.signal.aborted) setFailed(true); });
+    return () => { ctrl.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src, local]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(url || src, {credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15000)});
+      if (!res.ok || !res.body || !/^image\/(png|gif|webp|jpeg)$/i.test(res.headers.get("content-type") || "")) throw Error();
+      const reader = res.body.getReader();
+      const chunks: Uint8Array<ArrayBuffer>[] = [];
+      let bytes = 0;
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        if ((bytes += value.length) > 10 * 1024**2) { await reader.cancel(); throw Error(); }
+        chunks.push(new Uint8Array(value));
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(chunks, {type: res.headers.get("content-type")!}));
+      a.download = "image." + res.headers.get("content-type")!.split("/")[1];
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch { setFailed(true); } finally { setBusy(false); }
+  };
+  return <figure className="my-3 flex max-w-full flex-col items-start gap-2">
+    {show ? <img src={url || src} alt={alt} referrerPolicy="no-referrer" loading="lazy" className="max-h-[520px] max-w-full rounded-lg object-contain" onError={() => setFailed(true)}/>
+      : <button className="btn btn-sm" onClick={() => setShow(true)}>نمایش تصویر خارجی · {alt}</button>}
+    <div className="flex flex-wrap gap-2">
+      <a className="btn btn-quiet btn-sm" href={url || src} target="_blank" rel="noopener noreferrer">بازکردن تصویر</a>
+      <button className="btn btn-quiet btn-sm" disabled={busy} onClick={save}>دانلود تصویر</button>
+    </div>
+    {failed && <small role="alert">تصویر در دسترس نیست یا دانلود مستقیم مجاز نیست. لینک را باز و از منوی مرورگر ذخیره کنید.</small>}
+  </figure>;
+}
+
 function parse(src: string): ReactNode[] {
   const lines = src.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
@@ -61,17 +108,7 @@ function parse(src: string): ReactNode[] {
     if (!line.trim()) { i++; continue; }
     const image = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)\)$/);
     if (image) {
-      blocks.push(
-        <figure key={k} className="my-3 flex max-w-full flex-col items-start gap-2">
-          <a href={image[2]} target="_blank" rel="noopener noreferrer" aria-label="Open image in new tab">
-            <img src={image[2]} alt={image[1]} loading="lazy" className="max-h-[520px] max-w-full cursor-zoom-in rounded-lg object-contain" />
-          </a>
-          <div className="flex flex-wrap gap-2">
-            <a className="btn btn-quiet btn-sm" href={image[2]} target="_blank" rel="noopener noreferrer">بازکردن تصویر</a>
-            <a className="btn btn-quiet btn-sm" href={image[2]} download>دانلود تصویر</a>
-          </div>
-        </figure>,
-      );
+      blocks.push(<ImageResult key={k + image[2].slice(0, 120)} src={image[2]} alt={image[1]} />);
       i++;
       continue;
     }

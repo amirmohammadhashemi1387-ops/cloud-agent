@@ -11,6 +11,7 @@ export const NAV: Record<RouteId, { icon: IconName; label: MessageKey }> = {
   home: { icon: "home", label: "nav.home" },
   chat: { icon: "chat", label: "nav.chat" },
   providers: { icon: "plug", label: "nav.providers" },
+  browser: { icon: "globe", label: "nav.browser" },
   files: { icon: "file", label: "nav.files" },
   settings: { icon: "settings", label: "nav.settings" },
   logs: { icon: "info", label: "nav.logs" },

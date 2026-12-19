@@ -12,3 +12,14 @@ export function supportsThinkingLevel(providerId: ProviderId, model: string): bo
   if (providerId === "groq") return /^openai\/gpt-oss-(20b|120b|safeguard-20b)$/.test(id);
   return false;
 }
+
+// Documentation hints only. A successful text probe does not verify tools.
+export function capability(model: string, provider: ProviderId) {
+  if (provider === "openai" && model === "gpt-4o-mini")
+    return { vision: true, label: "Vision · Tools (docs)" };
+  if (provider === "groq" && model === "llama-3.3-70b-versatile")
+    return { vision: false, label: "Text only · Tools (docs)" };
+  if (provider === "groq" && ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b"].includes(model))
+    return { vision: false, label: "Text only · Tools ?" };
+  return { vision: undefined, label: "Vision ? · Tools ?" };
+}

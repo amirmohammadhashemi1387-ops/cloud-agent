@@ -39,7 +39,7 @@ export function detectProviderFromKey(rawKey: string): ProviderId | null {
 
 export const FILE_EXTENSIONS = [
   ".txt", ".md", ".json", ".csv", ".py", ".js", ".ts", ".jsx", ".tsx", ".html", ".css",
-  ".xml", ".yaml", ".yml", ".toml", ".sql", ".sh", ".docx",
+  ".xml", ".yaml", ".yml", ".toml", ".sql", ".sh", ".docx", ".pdf",
 ];
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 

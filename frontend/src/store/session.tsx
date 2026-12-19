@@ -36,6 +36,7 @@ export interface ChatMessage {
   state: "pending" | "done" | "error";
   error?: unknown;
   model?: string;
+  retry?: { files: File[]; browserMode: boolean; thinkingLevel: ThinkingLevel };
   files?: Array<{ name: string; type: string; size: number }>;
 }
 
@@ -130,7 +131,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const prev = s.providers[id];
       // A different key invalidates earlier health results (they were measured with another credential).
       const changed = key.trim() !== prev.apiKey.trim();
-      const slot: ProviderSlot = { ...prev, apiKey: key, results: changed ? {} : prev.results, loadError: undefined, loading: changed ? false : prev.loading, progress: changed ? null : prev.progress };
+      const slot: ProviderSlot = { ...prev, apiKey: key, models: changed ? [] : prev.models, results: changed ? {} : prev.results, loadError: undefined, loading: changed ? false : prev.loading, progress: changed ? null : prev.progress };
       const next: Session = { ...s, providers: { ...s.providers, [id]: slot } };
       // First key entered and nothing chosen yet: use the provider's default model (same as the original app).
       if (!s.active && key.trim() && id !== "custom" && providerById(id).model) {
@@ -259,7 +260,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     messages
       .filter((m) => m.state === "done" && m.content.trim())
       .slice(-20)
-      .map((m) => ({ role: m.role, content: m.content }));
+      .map((m) => ({ role: m.role, content: m.content.replace(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/g, "[image]").slice(0, 8000) }));
 
   const runChat = useCallback(async (userMsgId: string, text: string, priorMessages: ChatMessage[], files: File[] = [], browserMode = false, thinkingLevel: ThinkingLevel = "normal") => {
     const ctrl = new AbortController();
@@ -271,7 +272,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       chatBusy: true,
       messages: [
         ...s.messages.filter((m) => m.id !== userMsgId).concat([]),
-        { id: userMsgId, role: "user", content: text, state: "done", files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })) },
+        { id: userMsgId, role: "user", content: text, state: "pending", retry: { files, browserMode, thinkingLevel }, files: files.map((f) => ({ name: f.name, type: f.type, size: f.size })) },
         { id: assistantId, role: "assistant", content: "", state: "pending", model: active?.model },
       ],
     }));
@@ -281,7 +282,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         chatBusy: false,
         hasChatted: s.hasChatted || reply.state === "done",
         messages: s.messages.map((m) =>
-          m.id === userMsgId ? { ...m, state: userState, error: reply.error } :
+          m.id === userMsgId ? { ...m, state: userState, retry: userState === "done" ? undefined : m.retry, error: reply.error } :
           m.id === assistantId ? { ...m, ...reply } : m),
       }));
     try {
@@ -293,8 +294,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else {
         reply = await sendChat(creds, text, historyFrom(priorMessages), files, thinkingLevel, { signal: ctrl.signal });
       }
+      if (chatAbort.current !== ctrl) return;
       finish("done", { state: "done", content: reply || "…" });
     } catch (e) {
+      if (chatAbort.current !== ctrl) return;
       if (e instanceof ApiError && e.kind === "aborted") {
         // User pressed stop: drop the placeholder, mark the prompt as not delivered so it can be retried.
         setState((s) => ({
@@ -311,7 +314,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback(async (text: string, files: File[] = [], browserMode = false, thinkingLevel: ThinkingLevel = "normal") => {
     const trimmed = text.trim();
-    if ((!trimmed && !files.length) || stateRef.current.chatBusy) return false;
+    if ((!trimmed && !files.length) || stateRef.current.chatBusy || chatAbort.current) return false;
     const prior = stateRef.current.messages;
     void runChat(uid(), trimmed, prior, files, browserMode, thinkingLevel);
     return true;
@@ -319,7 +322,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const retryMessage = useCallback((id: string) => {
     const s = stateRef.current;
-    if (s.chatBusy) return;
+    if (s.chatBusy || chatAbort.current) return;
     const idx = s.messages.findIndex((m) => m.id === id);
     const msg = s.messages[idx];
     if (!msg || msg.role !== "user") return;
@@ -327,18 +330,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const rest = s.messages.filter((m, i) => !(i === idx || (i === idx + 1 && m.role === "assistant" && m.state === "error")));
     setState((cur) => ({ ...cur, messages: rest }));
     stateRef.current = { ...s, messages: rest };
-    void runChat(uid(), msg.content, rest);
+    void runChat(uid(), msg.content, rest, msg.retry?.files, msg.retry?.browserMode, msg.retry?.thinkingLevel);
   }, [runChat]);
 
   const stopChat = useCallback(() => chatAbort.current?.abort(), []);
 
   const newChat = useCallback(() => {
     chatAbort.current?.abort();
+    chatAbort.current = null;
     setState((s) => ({ ...s, messages: [], chatBusy: false }));
   }, []);
 
   const clearSession = useCallback(() => {
     chatAbort.current?.abort();
+    chatAbort.current = null;
     Object.values(testAbort.current).forEach((c) => c?.abort());
     Object.values(loadAbort.current).forEach((c) => c?.abort());
     drafts.current = {};
@@ -347,6 +352,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => {
     chatAbort.current?.abort();
+    chatAbort.current = null;
     Object.values(testAbort.current).forEach((c) => c?.abort());
     Object.values(loadAbort.current).forEach((c) => c?.abort());
   }, []);

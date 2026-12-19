@@ -1,0 +1,25 @@
+# Changed files vs 1c110ea
+
+- .github/workflows/audit-package.yml — Manual verification and source artifact
+- .gitignore — Exclude Vite output
+- cloudflare/worker.js — Proxy policy, origin, limits
+- frontend/package-lock.json — Vite security update
+- frontend/package.json — Vite security update
+- frontend/src/App.tsx — Restore Browser navigation
+- frontend/src/components/Markdown.tsx — Opt-in images and bounded download
+- frontend/src/components/Shell.tsx — Restore Browser navigation
+- frontend/src/lib/api.ts — Reject empty replies and handle statuses
+- frontend/src/lib/capabilities.ts — Document and model capability hints
+- frontend/src/lib/providers.ts — Document and model capability hints
+- frontend/src/lib/route.ts — Restore Browser navigation
+- frontend/src/pages/Chat.tsx — Drop, attachment checks and tool state
+- frontend/src/pages/Files.tsx — File extension checks
+- frontend/src/pages/Providers.tsx — Document and model capability hints
+- frontend/src/store/session.tsx — Preserve failed payload and guard stale requests
+- railway/Dockerfile — Uvicorn startup
+- railway/app/main.py — Provider, browser, upload and error policy
+- railway/requirements.txt — Explicit HTTP client and deduplication
+- tests/test_api.py — Offline regression coverage
+- tests/ui.py — Offline regression coverage
+- tests/worker.mjs — Proxy policy, origin, limits
+- audit/ — AUDIT.fa.md, TESTS.fa.md, MODELS.fa.md, DEPLOY.fa.md, CHANGES.md
