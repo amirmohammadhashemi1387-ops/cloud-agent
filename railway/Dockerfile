@@ -10,3 +10,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && python -m playwright install --with-deps chromium
 
 COPY railway/app /app/app
+
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]

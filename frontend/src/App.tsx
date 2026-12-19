@@ -8,6 +8,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NAV, Shell } from "@/components/Shell";
 import { useRoute } from "@/lib/route";
 import Home from "@/pages/Home";
+import Browser from "@/pages/Browser";
 import Chat from "@/pages/Chat";
 import Providers from "@/pages/Providers";
 import Files from "@/pages/Files";
@@ -27,6 +28,7 @@ function Router() {
   return (
     <Shell route={route} title={title}>
       {route === "home" && <Home />}
+      {route === "browser" && <Browser />}
       {route === "chat" && <Chat />}
       {route === "providers" && <Providers />}
       {route === "files" && <Files />}

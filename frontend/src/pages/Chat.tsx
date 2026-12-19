@@ -9,10 +9,11 @@ import { Icon, Logo } from "@/components/Icon";
 import { Markdown } from "@/components/Markdown";
 import { ModelPicker } from "@/components/ModelPicker";
 import { FieldError, Spinner } from "@/components/ui";
-import { describeError } from "@/lib/api";
+import { FILE_EXTENSIONS, MAX_FILE_BYTES } from "@/lib/providers";
+import { ApiError, describeError } from "@/lib/api";
 import { hrefFor } from "@/lib/route";
-import { supportsThinkingLevel, type ThinkingLevel } from "@/lib/capabilities";
-import { useDraft, useSession, type ChatMessage } from "@/store/session";
+import { capability, supportsThinkingLevel, type ThinkingLevel } from "@/lib/capabilities";
+import { useDraft, usePersisted, useSession, type ChatMessage } from "@/store/session";
 
 const MAX = 12000;
 
@@ -87,7 +88,7 @@ export default function Chat() {
   const [localError, setLocalError] = useState<unknown>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = usePersisted<File[]>("chat.files", []);
   const [browserMode, setBrowserMode] = useState(false);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>("normal");
   const [thinkingMenuOpen, setThinkingMenuOpen] = useState(false);
@@ -98,6 +99,22 @@ export default function Chat() {
   const stick = useRef(true);
 
   const { messages, chatBusy, active } = state;
+  const caps = active && capability(active.model, active.providerId);
+  useEffect(() => { setBrowserMode(false); }, [active?.model, active?.providerId]);
+  const lastError = messages[messages.length - 1]?.error;
+  useEffect(() => {
+    if (lastError instanceof ApiError && lastError.status === 422) setBrowserMode(false);
+  }, [lastError]);
+  const attach = (picked: File[]) => {
+    if (chatBusy || browserMode) return;
+    const next = [...files, ...picked];
+    if (next.length > 8 || next.some(f => f.size > MAX_FILE_BYTES) || next.reduce((n, f) => n + f.size, 0) > 2 * MAX_FILE_BYTES)
+      return setLocalError(new ApiError("http", 400, "حداکثر ۸ فایل، هر فایل ۱۰ و مجموع ۲۰ مگابایت."));
+    if (next.some(f => !f.size || !(FILE_EXTENSIONS.some(ext => f.name.toLowerCase().endsWith(ext)) || ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(f.type))))
+      return setLocalError(new ApiError("http", 415));
+    setLocalError(null);
+    setFiles(next);
+  };
   const hasMessages = messages.length > 0;
   const showThinkingLevel = !!active && supportsThinkingLevel(active.providerId, active.model);
 
@@ -132,6 +149,9 @@ export default function Chat() {
   const submit = async () => {
     const text = draft.trim();
     if ((!text && !files.length) || chatBusy) return;
+    if (caps?.vision === false && files.some(f => f.type.startsWith("image/")))
+      return setLocalError(new ApiError("http", 415, "این مدل تصویر نمی‌پذیرد. یک مدل Vision مثل GPT-4o mini را بررسی کنید."));
+    if (browserMode && text.length > 5000) return setLocalError(new ApiError("http", 400, "حداکثر ۵۰۰۰ نویسه برای مرورگر."));
     try {
       s.resolveCreds(active); // validate before touching the transcript
     } catch (e) {
@@ -140,9 +160,9 @@ export default function Chat() {
     }
     setLocalError(null);
     stick.current = true;
-    setDraft("");
     const sent = await s.sendMessage(text, files, browserMode, thinkingLevel);
     if (sent) {
+      setDraft("");
       setFiles([]);
       input.current?.blur();
       setComposerExpanded(false);
@@ -242,15 +262,18 @@ export default function Chat() {
               {files.map((file, i) => (
                 <span key={file.name + i} className="chip max-w-full" title={file.name}>
                   <Icon name="file" size={13} />
-                  <span className="max-w-[180px] truncate">{file.name}</span>
-                  <button type="button" className="ms-1" aria-label={"Remove " + file.name} onClick={() => setFiles((current) => current.filter((_, index) => index !== i))}>
+                  <span className="max-w-[180px] truncate">{file.name}</span><small dir="ltr">{file.type || "file"} · {Math.ceil(file.size / 1024)} KB</small>
+                  <button type="button" className="ms-1" aria-label={"Remove " + file.name} onClick={() => setFiles(files.filter((_, index) => index !== i))}>
                     <Icon name="close" size={12} />
                   </button>
                 </span>
               ))}
             </div>
           )}
+          {caps && <div className="hint mb-1 px-2" dir="ltr">{caps.label} {browserMode && " · Function calling required"}</div>}
           <form
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => { e.preventDefault(); attach(Array.from(e.dataTransfer.files)); }}
             className={`composer glass ${composerExpanded ? "composer-expanded" : "composer-mini"}`}
             onFocusCapture={(e) => { if ((e.target as HTMLElement).id === "chat-input") setComposerExpanded(true); }}
             onClickCapture={(e) => { if (!(e.target as HTMLElement).closest("button")) setComposerExpanded(true); }}
@@ -288,9 +311,9 @@ export default function Chat() {
                   </div>
                 )}
               </div>
-              <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((current) => [...current, ...picked].slice(0, 8)); e.target.value = ""; }} />
+              <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); attach(picked); e.target.value = ""; }} />
               <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
-              <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode((v) => { if (!v) setFiles([]); return !v; })} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
+              <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode(v => !v)} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy || !!files.length || !active}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
               {composerExpanded && <button type="button" className="btn btn-quiet btn-icon btn-sm" aria-label="Collapse message bar" title="Collapse message bar" onClick={(e) => { e.stopPropagation(); setComposerExpanded(false); }}><Icon name="chevronDown" size={15} /></button>}
               {draft.length > MAX - 2000 && <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>{n(draft.length)}/{n(MAX)}</span>}
               {chatBusy ? <button type="button" className="btn btn-icon" style={{ borderColor: "var(--line-strong)" }} onClick={s.stopChat} aria-label={t("common.stop")} title={t("common.stop")}><Icon name="stop" size={16} fill="currentColor" /></button> : <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim() && !files.length} aria-label={t("chat.send")} title={t("chat.send")}><Icon name="send" size={18} directional={false} /></button>}
@@ -321,7 +344,7 @@ export default function Chat() {
         actions={
           <>
             <button type="button" className="btn" onClick={() => setConfirmNew(false)}>{t("common.cancel")}</button>
-            <button type="button" data-autofocus className="btn btn-primary" onClick={() => { s.newChat(); setConfirmNew(false); setDraft(""); }}>
+            <button type="button" data-autofocus className="btn btn-primary" onClick={() => { s.newChat(); setFiles([]); setConfirmNew(false); setDraft(""); }}>
               {t("chat.new")}
             </button>
           </>

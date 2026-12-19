@@ -1,3 +1,4 @@
+import { capability } from "@/lib/capabilities";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useI18n } from "@/i18n";
@@ -393,6 +394,7 @@ export default function Providers() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="mono ltr-text break-all text-[13.5px]">{model}</div>
+                            <small className="hint" dir="ltr">{capability(model, pid).label}</small>
                             <div className="text-[12px]" style={{ color: r?.state === "fail" ? "var(--danger)" : r?.state === "ok" ? "var(--ok)" : "var(--fg-subtle)" }}>
                               {r?.state === "ok" && t("status.healthy")}
                               {r?.state === "testing" && t("status.testing")}

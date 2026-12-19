@@ -76,7 +76,7 @@ async function request(path: string, init: RequestInit, opts: RequestOptions = {
         const payload = JSON.parse(raw);
         detail = typeof payload.detail === "string" ? payload.detail : typeof payload.error === "string" ? payload.error : "";
       } catch {
-        detail = raw.slice(0, 300);
+        detail = "";
       }
     }
     throw new ApiError("http", response.status, redact(detail, opts.secrets));
@@ -131,7 +131,8 @@ export async function sendChat(
   for (const file of files) form.append("files", file, file.name);
   const res = await request("/api/chat", { method: "POST", body: form }, { ...opts, secrets: [c.apiKey], timeoutMs: 180_000 });
   const data = await res.json();
-  return typeof data.reply === "string" ? data.reply : "";
+  if (typeof data.reply !== "string" || !data.reply.trim()) throw new ApiError("http", 502, "EMPTY_REPLY");
+  return data.reply;
 }
 
 /** Low-token health probe, same payload as the original lab. */
@@ -200,6 +201,8 @@ export function describeError(e: unknown, t: (k: MessageKey, v?: Record<string, 
     if (/^(BadRequest|UnprocessableEntity)Error$/.test(cls)) return t("err.badRequest");
     return t("err.provider", { name: cls });
   }
+  if (e.status === 429) return t("err.rate");
+  if (e.status === 403) return t("err.auth");
   if (e.status === 504) return t("err.timeout");
   if (e.status === 503 || e.status === 401) return t("err.unconfigured");
   if (e.status === 413) return t("err.tooLarge");
