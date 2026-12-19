@@ -34,6 +34,15 @@ class Contract(unittest.TestCase):
         with self.assertRaises(ValueError): m.validate_public_url('http://127.0.0.1')
         with self.assertRaises(ValueError): m.validate_public_url('file:///')
 
+    def test_provider_host_normalization(self):
+        # DNS is mocked to a public address; case and a terminal dot
+        # must not bypass or incorrectly fail the provider allowlist.
+        public_record = (2, 1, 6, "", ("8.8.8.8", 443))
+        with patch.object(m.socket, "getaddrinfo", return_value=[public_record]) as resolver:
+            accepted = m.validate_provider_base_url("https://API.OPENAI.COM.:443/v1")
+        self.assertEqual(accepted, "https://API.OPENAI.COM.:443/v1")
+        resolver.assert_called_once_with("api.openai.com", 443, type=m.socket.SOCK_STREAM)
+
     def test_uploads(self):
         for name, data, mime, code in [('a.png', b'bad', 'image/png', 415), ('a.txt', b'', 'text/plain', 400),
                 ('a.bin', b'x', 'text/plain', 415), ('a.txt', b'x'*(m.MAX_UPLOAD_BYTES+1), 'text/plain', 413)]:

@@ -51,7 +51,7 @@ function NavList({ route, onNavigate, layoutId }: { route: RouteId | "notfound";
 function Brand() {
   const { t } = useI18n();
   return (
-    <a href={hrefFor("home")} className="flex items-center gap-3 no-underline" style={{ color: "var(--fg)" }}>
+    <a href={hrefFor("home")} className="app-brand flex items-center gap-3 no-underline" style={{ color: "var(--fg)" }}>
       <Logo size={32} />
       <span className="min-w-0">
         <span className="block text-[15px] font-semibold leading-tight">{t("app.name")}</span>
@@ -111,10 +111,10 @@ export function Shell({ route, title, children }: { route: RouteId | "notfound";
   const offscreen = dir === "rtl" ? "100%" : "-100%";
 
   return (
-    <div className="min-h-dvh lg:grid" style={{ gridTemplateColumns: "var(--sidebar-w) minmax(0, 1fr)" }}>
+    <div className="app-shell min-h-dvh lg:grid" style={{ gridTemplateColumns: "var(--sidebar-w) minmax(0, 1fr)" }}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>{t("nav.skip")}</a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-e p-4 lg:flex" style={{ borderColor: "var(--line)", background: "color-mix(in srgb, var(--bg-sunken) 55%, transparent)" }}>
+      <aside className="app-sidebar sticky top-0 hidden h-dvh flex-col gap-6 border-e p-4 lg:flex" style={{ borderColor: "var(--line)", background: "color-mix(in srgb, var(--bg-sunken) 55%, transparent)" }}>
         <div className="px-1 pt-1"><Brand /></div>
         <NavList route={route} layoutId="nav-desktop" />
         <div className="mt-auto"><ServiceFoot /></div>
@@ -150,7 +150,7 @@ export function Shell({ route, title, children }: { route: RouteId | "notfound";
       </AnimatePresence>
 
       <div className="flex min-w-0 flex-col">
-        <header className="glass sticky top-0 z-40 flex items-center gap-2 border-x-0 border-t-0 px-3 sm:px-5" style={{ height: "var(--topbar-h)" }}>
+        <header className="app-topbar glass sticky top-0 z-40 flex items-center gap-2 border-x-0 border-t-0 px-3 sm:px-5" style={{ height: "var(--topbar-h)" }}>
           <button ref={menuBtn} type="button" className="btn btn-quiet btn-icon lg:hidden" aria-label={t("nav.menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <Icon name="menu" size={20} />
           </button>
@@ -162,7 +162,7 @@ export function Shell({ route, title, children }: { route: RouteId | "notfound";
           <ThemeMenu />
         </header>
 
-        <main id="main" ref={main} tabIndex={-1} className="min-w-0 w-full max-w-full flex-1 overflow-x-clip outline-none">
+        <main id="main" ref={main} tabIndex={-1} className="app-main min-w-0 w-full max-w-full flex-1 overflow-x-clip outline-none">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={route}

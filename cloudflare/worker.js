@@ -7,7 +7,7 @@ const ALLOWED_API_PATHS = new Set([
   "/api/files/edit",
 ]);
 
-let accessJwksCache = { expiresAt: 0, keys: [] };
+const accessJwksCache = new Map();
 
 function jsonError(message, status = 400) {
   return new Response(JSON.stringify({ error: message }), {
@@ -31,18 +31,35 @@ function decodeJwtJson(value) {
 }
 
 async function getAccessJwk(teamDomain, kid) {
-  if (Date.now() >= accessJwksCache.expiresAt || !accessJwksCache.keys.length) {
+  const now = Date.now();
+  const cached = accessJwksCache.get(teamDomain);
+  let keys = cached && now < cached.expiresAt ? cached.keys : [];
+  let match = keys.find((key) => key.kid === kid && key.kty === "RSA" && key.use === "sig");
+
+  // Refresh for expiry, or once per 30 seconds when an unknown kid indicates
+  // that Cloudflare Access may have rotated its signing key.
+  const shouldRefresh = !cached
+    || now >= cached.expiresAt
+    || (!match && now - (cached.unknownKidRefreshAt || 0) >= 30_000);
+  if (!match && shouldRefresh) {
     const response = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`, {
       method: "GET",
       redirect: "error",
       headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) throw new Error("Cloudflare Access keys unavailable");
     const body = await response.json();
     if (!Array.isArray(body.keys)) throw new Error("Invalid Cloudflare Access key set");
-    accessJwksCache = { expiresAt: Date.now() + 5 * 60 * 1000, keys: body.keys };
+    keys = body.keys;
+    accessJwksCache.set(teamDomain, {
+      expiresAt: now + 5 * 60 * 1000,
+      unknownKidRefreshAt: now,
+      keys,
+    });
+    match = keys.find((key) => key.kid === kid && key.kty === "RSA" && key.use === "sig");
   }
-  return accessJwksCache.keys.find((key) => key.kid === kid && key.kty === "RSA" && key.use === "sig") || null;
+  return match || null;
 }
 
 async function verifyAccessJwt(request, env, expectedAudience) {
@@ -88,13 +105,23 @@ async function verifyAccessJwt(request, env, expectedAudience) {
   }
 }
 
-function addSecurityHeaders(response) {
+function addSecurityHeaders(response, { isApi = false } = {}) {
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("x-frame-options", "DENY");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
-  headers.set("cache-control", "no-store");
+  if (isApi) {
+    headers.set("cache-control", "no-store");
+  } else if ((headers.get("content-type") || "").toLowerCase().includes("text/html")) {
+    headers.set("cache-control", "public, max-age=0, must-revalidate");
+    // The production frontend is a Vite single-file build, so its bundled
+    // module and styles are inline. Keep the policy narrow to this app.
+    headers.set(
+      "content-security-policy",
+      "default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none';"
+    );
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -153,11 +180,15 @@ export default {
       if (contentType) headers.set("content-type", contentType);
       headers.set("authorization", `Bearer ${env.AGENT_SHARED_SECRET}`);
 
+      const timeoutSignal = AbortSignal.timeout(95_000);
+      const upstreamSignal = typeof AbortSignal.any === "function"
+        ? AbortSignal.any([request.signal, timeoutSignal])
+        : timeoutSignal;
       const init = {
         method: request.method,
         headers,
         redirect: "manual",
-        signal: request.signal,
+        signal: upstreamSignal,
       };
       if (request.method !== "GET" && request.method !== "HEAD") {
         init.body = request.body;
@@ -166,8 +197,11 @@ export default {
       try {
         const upstreamResponse = await fetch(upstreamUrl, init);
         if (upstreamResponse.status >= 300 && upstreamResponse.status < 400) return jsonError("تغییر مسیر مجاز نیست.", 502);
-        return addSecurityHeaders(upstreamResponse);
+        return addSecurityHeaders(upstreamResponse, { isApi: true });
       } catch {
+        if (upstreamSignal.aborted && !request.signal.aborted) {
+          return jsonError("مهلت انتظار پاسخ سرویس Agent تمام شد.", 504);
+        }
         return jsonError("ارتباط با سرویس Agent برقرار نشد.", 502);
       }
     }

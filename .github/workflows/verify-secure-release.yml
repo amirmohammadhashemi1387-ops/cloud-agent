@@ -1,7 +1,19 @@
 name: Verify Cloud Agent secure release candidate
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "cloudflare/**"
+      - "frontend/**"
+      - "railway/**"
+      - "tests/**"
+      - "wrangler.toml"
+      - "audit/**"
+      - ".github/workflows/verify-secure-release.yml"
   push:
     branches:
+      - main
+      - ui-redesign-hardening-2026-12
       - integrate/cloud-agent-zips-20261219
       - integrate/cloud-agent-gemini-compat-20261219
     paths:

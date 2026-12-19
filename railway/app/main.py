@@ -128,14 +128,15 @@ def validate_provider_base_url(base_url: str | None) -> str | None:
         return None
     try:
         parsed = urlsplit(clean)
-        if (parsed.hostname not in PROVIDER_HOSTS or parsed.port not in (None, 443)
+        normalized_host = (parsed.hostname or "").rstrip(".").lower()
+        if (not normalized_host or normalized_host not in PROVIDER_HOSTS or parsed.port not in (None, 443)
                 or "@" in parsed.netloc or parsed.query or parsed.fragment or "\\" in clean):
             raise ValueError
     except ValueError:
         raise HTTPException(400, "میزبان مجاز نیست؛ فهرست AGENT_PROVIDER_HOSTS را بررسی کنید.") from None
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise HTTPException(status_code=400, detail="Base URL باید HTTPS معتبر باشد و اطلاعات ورود داخل آن نباشد.")
-    host = parsed.hostname.rstrip(".").lower()
+    host = normalized_host
     if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".internal")):
         raise HTTPException(status_code=400, detail="آدرس‌های محلی و داخلی مجاز نیستند.")
     try:
@@ -218,7 +219,9 @@ async def capture_request_logs(request: Request, call_next):
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "cloud-agent-api"}
+    # Railway exposes this commit SHA automatically for deployed services.
+    commit = (os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GITHUB_SHA") or "unknown")[:12]
+    return {"status": "ok", "service": "cloud-agent-api", "version": app.version, "commit": commit}
 
 
 @app.get("/api/logs")
@@ -230,7 +233,8 @@ async def get_system_logs(_: None = Depends(require_internal_auth)) -> dict[str,
 
 @app.get("/api/health")
 async def api_health(_: None = Depends(require_internal_auth)) -> dict[str, str]:
-    return {"status": "ok", "service": "cloud-agent-api"}
+    commit = (os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GITHUB_SHA") or "unknown")[:12]
+    return {"status": "ok", "service": "cloud-agent-api", "version": app.version, "commit": commit}
 
 
 @app.post("/api/models")
