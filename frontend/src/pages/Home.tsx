@@ -3,7 +3,7 @@ import type { MessageKey } from "@/i18n/locales/en";
 import { useCountUp, useProgressBar, useStaggerReveal } from "@/anim/anime";
 import { Lottie } from "@/anim/Lottie";
 import { Icon, type IconName } from "@/components/Icon";
-import { Page, PageHeader } from "@/components/ui";
+import { Page } from "@/components/ui";
 import { providerLabel } from "@/lib/label";
 import { hrefFor, type RouteId } from "@/lib/route";
 import { useHealth, type ServiceStatus } from "@/store/health";
@@ -36,6 +36,7 @@ const QUICK: Array<{ route: RouteId; icon: IconName; title: MessageKey; desc: Me
   { route: "chat", icon: "chat", title: "nav.chat", desc: "home.quick.chat" },
   { route: "providers", icon: "plug", title: "nav.providers", desc: "home.quick.providers" },
   { route: "files", icon: "file", title: "nav.files", desc: "home.quick.files" },
+  { route: "browser", icon: "globe", title: "nav.browser", desc: "home.quick.browser" },
 ];
 
 export default function Home() {
@@ -61,20 +62,53 @@ export default function Home() {
 
   return (
     <Page wide>
-      <div ref={root}>
-        <PageHeader
-          title={t("home.title")}
-          subtitle={t("home.subtitle")}
-          actions={
-            <button type="button" className="btn btn-sm" onClick={health.recheck} disabled={health.agent === "checking"}>
-              <Icon name="refresh" size={16} />
-              {t("home.recheck")}
-            </button>
-          }
-        />
+      <div ref={root} className="home-dashboard">
+        <section className="home-hero" data-reveal aria-labelledby="home-hero-title">
+          <div className="home-hero-copy">
+            <div className="home-kicker">
+              <span className="home-live-pulse" aria-hidden="true" />
+              <span>{t("app.tagline")}</span>
+            </div>
+            <h1 id="home-hero-title">{t("home.title")}</h1>
+            <p>{t("home.subtitle")}</p>
+            <div className="home-hero-actions">
+              <a href={hrefFor("chat")} className="btn btn-primary">
+                <Icon name="chat" size={17} /> {t("nav.chat")}
+              </a>
+              <button type="button" className="btn home-recheck" onClick={health.recheck} disabled={health.agent === "checking"}>
+                <Icon name="refresh" size={16} />
+                {t("home.recheck")}
+              </button>
+            </div>
+          </div>
+
+          <div className="home-hero-visual" aria-hidden="true">
+            <div className="home-orbit"><span className="home-orbit-core"><Icon name="sparkles" size={30} /></span></div>
+            <div className="home-hero-model">
+              <span>{t("home.activeModel")}</span>
+              <strong className="mono ltr-text">{active?.model || t("home.noModel")}</strong>
+              <small>{active ? providerLabel(active.providerId, t) : t("prov.keyMissing")}</small>
+            </div>
+          </div>
+
+          <div className="home-hero-stats">
+            <div className="home-stat">
+              <span>{t("home.healthyModels")}</span>
+              <strong><Count value={healthyModels.length} /></strong>
+            </div>
+            <div className="home-stat">
+              <span>{t("prov.services")}</span>
+              <strong><Count value={keyedProviders} /></strong>
+            </div>
+            <div className="home-stat">
+              <span>{t("home.agent")}</span>
+              <strong className="home-stat-status"><i className="dot" data-tone={ag.tone} />{t(ag.key)}</strong>
+            </div>
+          </div>
+        </section>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="panel" data-reveal aria-labelledby="svc-h">
+          <section className="panel home-panel" data-reveal aria-labelledby="svc-h">
             <h2 id="svc-h" className="px-4 pt-4 text-[13px] font-semibold uppercase tracking-wide" style={{ color: "var(--fg-subtle)" }}>
               {t("home.services")}
             </h2>
@@ -105,7 +139,7 @@ export default function Home() {
             </dl>
           </section>
 
-          <section className="panel flex flex-col" data-reveal aria-labelledby="setup-h">
+          <section className="panel home-panel flex flex-col" data-reveal aria-labelledby="setup-h">
             <div className="flex items-baseline justify-between px-4 pt-4">
               <h2 id="setup-h" className="text-[13px] font-semibold uppercase tracking-wide" style={{ color: "var(--fg-subtle)" }}>
                 {t("home.setup")}
@@ -145,26 +179,23 @@ export default function Home() {
           </section>
         </div>
 
-        <section className="mt-8" data-reveal aria-labelledby="quick-h">
-          <h2 id="quick-h" className="mb-3 text-[13px] font-semibold uppercase tracking-wide" style={{ color: "var(--fg-subtle)" }}>
-            {t("home.quick")}
-          </h2>
-          <ul className="panel m-0 grid list-none gap-px overflow-hidden p-0 md:grid-cols-2" style={{ background: "var(--line)" }}>
+        <section className="home-quick-section" data-reveal aria-labelledby="quick-h">
+          <div className="home-section-heading">
+            <div>
+              <span className="home-section-kicker">{t("app.name")}</span>
+              <h2 id="quick-h">{t("home.quick")}</h2>
+            </div>
+          </div>
+          <ul className="home-quick-grid">
             {QUICK.map((q) => (
-              <li key={q.route} style={{ background: "var(--surface)" }}>
-                <a
-                  href={hrefFor(q.route)}
-                  className="group flex items-center gap-4 p-4 no-underline transition-colors hover:bg-[var(--accent-soft)]"
-                  style={{ color: "var(--fg)" }}
-                >
-                  <span className="flex h-10 w-10 flex-none items-center justify-center rounded-[10px]" style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}>
-                    <Icon name={q.icon} size={20} />
+              <li key={q.route}>
+                <a href={hrefFor(q.route)} className="home-quick-card">
+                  <span className="home-quick-icon"><Icon name={q.icon} size={21} /></span>
+                  <span className="home-quick-copy">
+                    <strong>{t(q.title)}</strong>
+                    <small>{t(q.desc)}</small>
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">{t(q.title)}</span>
-                    <span className="block text-[13px]" style={{ color: "var(--fg-muted)" }}>{t(q.desc)}</span>
-                  </span>
-                  <Icon name="chevronRight" size={18} directional className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" style={{ color: "var(--fg-subtle)" }} />
+                  <Icon name="chevronRight" size={18} directional className="home-quick-arrow" />
                 </a>
               </li>
             ))}
