@@ -7,6 +7,7 @@ const env = {
   AGENT_SHARED_SECRET: randomUUID(),
   AGENT_LIMITER: { limit: async () => ({ success: true }) },
   LOGS_LIMITER: { limit: async () => ({ success: true }) },
+  ASSETS: { fetch: async () => new Response("<!doctype html>", {headers: {"content-type": "text/html; charset=utf-8"}}) },
 };
 const run = (path, headers={}) => worker.fetch(new Request('https://unit.example.org/api/'+path,{headers}),env);
 globalThis.fetch = async (url,init) => {
@@ -17,6 +18,11 @@ globalThis.fetch = async (url,init) => {
 };
 
 assert.equal((await run('health?x=1',{cookie:'test'})).headers.get('cache-control'),'no-store');
+const pageResponse = await worker.fetch(new Request("https://unit.example.org/"), env);
+assert.equal(pageResponse.status, 200);
+assert.equal(pageResponse.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+assert.match(pageResponse.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+assert.equal(pageResponse.headers.get("x-content-type-options"), "nosniff");
 assert.equal((await run('missing')).status,404);
 assert.equal((await run('chat')).status,405);
 assert.equal((await run('health',{origin:'https://wrong.example.org'})).status,403);
