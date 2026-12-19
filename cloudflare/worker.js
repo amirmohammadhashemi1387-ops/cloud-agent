@@ -58,8 +58,6 @@ async function getAccessJwk(teamDomain, kid) {
       keys,
     });
     match = keys.find((key) => key.kid === kid && key.kty === "RSA" && key.use === "sig");
-  } else if (cached && !match && !keys.length && shouldRefresh) {
-    return null;
   }
   return match || null;
 }
