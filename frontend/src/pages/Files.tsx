@@ -44,7 +44,7 @@ export default function Files() {
   const pick = (f: File | null | undefined) => {
     if (!f) return;
     setOutcome(null);
-    if (!f.size || !FILE_EXTENSIONS.some(ext => f.name.toLowerCase().endsWith(ext))) { setErrors(x => ({ ...x, file: t("err.unsupported") })); return; }
+    if (!f.size || !FILE_EXTENSIONS.some(ext => f.name.toLowerCase().endsWith(ext))) { setFile(null); setErrors(x => ({ ...x, file: t("err.unsupported") })); return; }
     if (f.size > MAX_FILE_BYTES) { setFile(null); setErrors((x) => ({ ...x, file: t("files.err.size") })); return; }
     setErrors((x) => ({ ...x, file: undefined }));
     setFile(f);
