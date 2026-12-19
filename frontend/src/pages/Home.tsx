@@ -83,7 +83,7 @@ export default function Home() {
           </div>
 
           <div className="home-hero-visual" aria-hidden="true">
-            <div className="home-orbit"><span className="home-orbit-core"><Icon name="sparkles" size={30} /></span></div>
+            <div className="home-orbit"><span className="home-orbit-core"><Icon name="sparkle" size={30} /></span></div>
             <div className="home-hero-model">
               <span>{t("home.activeModel")}</span>
               <strong className="mono ltr-text">{active?.model || t("home.noModel")}</strong>
