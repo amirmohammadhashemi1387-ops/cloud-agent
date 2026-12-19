@@ -295,7 +295,7 @@ export default function Chat() {
               <ModelPicker />
               <div className="thinking-menu-anchor">
                 <button type="button" className="btn btn-quiet btn-sm thinking-trigger" aria-haspopup="menu" aria-expanded={thinkingMenuOpen} onClick={() => showThinkingLevel && setThinkingMenuOpen((open) => !open)} disabled={chatBusy || !showThinkingLevel} title={showThinkingLevel ? "Thinking level" : "این مدل از تنظیم سطح تفکر پشتیبانی نمی‌کند"}>
-                  <Icon name="settings" size={15} /> Think: {showThinkingLevel ? (thinkingLevel === "normal" ? "Normal" : thinkingLevel === "low" ? "Low" : "High") : "—"} <Icon name="chevronDown" size={13} />
+                  <Icon name="settings" size={15} /> {t("chat.thinking")}: {showThinkingLevel ? t(`chat.thinking.${thinkingLevel}` as "chat.thinking.low" | "chat.thinking.normal" | "chat.thinking.high") : "—"} <Icon name="chevronDown" size={13} />
                 </button>
                 {showThinkingLevel && thinkingMenuOpen && (
                   <div className="thinking-menu" role="menu" aria-label="Thinking level">
