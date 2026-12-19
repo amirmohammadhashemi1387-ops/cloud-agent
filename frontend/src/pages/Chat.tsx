@@ -89,7 +89,6 @@ export default function Chat() {
   const [confirmNew, setConfirmNew] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [files, setFiles] = usePersisted<File[]>("chat.files", []);
-  const [browserMode, setBrowserMode] = useState(false);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>("normal");
   const [thinkingMenuOpen, setThinkingMenuOpen] = useState(false);
   const [composerExpanded, setComposerExpanded] = useState(false);
@@ -100,13 +99,12 @@ export default function Chat() {
 
   const { messages, chatBusy, active } = state;
   const caps = active && capability(active.model, active.providerId);
-  useEffect(() => { setBrowserMode(false); }, [active?.model, active?.providerId]);
   const lastError = messages[messages.length - 1]?.error;
   useEffect(() => {
     if (lastError instanceof ApiError && lastError.status === 422) setBrowserMode(false);
   }, [lastError]);
   const attach = (picked: File[]) => {
-    if (chatBusy || browserMode) return;
+    if (chatBusy) return;
     const next = [...files, ...picked];
     if (next.length > 8 || next.some(f => f.size > MAX_FILE_BYTES) || next.reduce((n, f) => n + f.size, 0) > 2 * MAX_FILE_BYTES)
       return setLocalError(new ApiError("http", 400, "حداکثر ۸ فایل، هر فایل ۱۰ و مجموع ۲۰ مگابایت."));
@@ -151,7 +149,6 @@ export default function Chat() {
     if ((!text && !files.length) || chatBusy) return;
     if (caps?.vision === false && files.some(f => f.type.startsWith("image/")))
       return setLocalError(new ApiError("http", 415, "این مدل تصویر نمی‌پذیرد. یک مدل Vision مثل GPT-4o mini را بررسی کنید."));
-    if (browserMode && text.length > 5000) return setLocalError(new ApiError("http", 400, "حداکثر ۵۰۰۰ نویسه برای مرورگر."));
     try {
       s.resolveCreds(active); // validate before touching the transcript
     } catch (e) {
@@ -160,7 +157,7 @@ export default function Chat() {
     }
     setLocalError(null);
     stick.current = true;
-    const sent = await s.sendMessage(text, files, browserMode, thinkingLevel);
+    const sent = await s.sendMessage(text, files, false, thinkingLevel);
     if (sent) {
       setDraft("");
       setFiles([]);
@@ -311,9 +308,8 @@ export default function Chat() {
                   </div>
                 )}
               </div>
-              <input ref={fileInput} type="file" multiple className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); attach(picked); e.target.value = ""; }} />
-              <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" disabled={chatBusy || browserMode}><Icon name="file" size={17} /></button>
-              <button type="button" className={browserMode ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} onClick={() => setBrowserMode(v => !v)} aria-pressed={browserMode} title="Toggle browser task mode" disabled={chatBusy || !!files.length || !active}><Icon name="globe" size={15} /> Browser {browserMode ? "On" : "Off"}</button>
+              <input ref={fileInput} type="file" multiple accept={[...FILE_EXTENSIONS, "image/png", "image/jpeg", "image/webp", "image/gif"].join(",")} className="sr-only" onChange={(e) => { const picked = Array.from(e.target.files || []); attach(picked); e.target.value = ""; }} />
+              <button type="button" className="btn btn-quiet btn-sm btn-icon" onClick={() => fileInput.current?.click()} aria-label={t("chat.attach")} title={t("chat.attach")} disabled={chatBusy}><Icon name="file" size={17} /></button>
               {composerExpanded && <button type="button" className="btn btn-quiet btn-icon btn-sm" aria-label="Collapse message bar" title="Collapse message bar" onClick={(e) => { e.stopPropagation(); setComposerExpanded(false); }}><Icon name="chevronDown" size={15} /></button>}
               {draft.length > MAX - 2000 && <span className="num text-[12px]" style={{ color: draft.length >= MAX ? "var(--danger)" : "var(--fg-subtle)" }}>{n(draft.length)}/{n(MAX)}</span>}
               {chatBusy ? <button type="button" className="btn btn-icon" style={{ borderColor: "var(--line-strong)" }} onClick={s.stopChat} aria-label={t("common.stop")} title={t("common.stop")}><Icon name="stop" size={16} fill="currentColor" /></button> : <button type="submit" className="btn btn-primary btn-icon" disabled={!draft.trim() && !files.length} aria-label={t("chat.send")} title={t("chat.send")}><Icon name="send" size={18} directional={false} /></button>}
