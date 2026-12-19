@@ -10,6 +10,7 @@ export function supportsThinkingLevel(providerId: ProviderId, model: string): bo
   const id = model.trim().toLowerCase();
   if (providerId === "openai") return /^(o1|o3|o4)(-|$)/.test(id) || /^gpt-5([.-]|$)/.test(id);
   if (providerId === "groq") return /^openai\/gpt-oss-(20b|120b|safeguard-20b)$/.test(id);
+  if (providerId === "gemini") return /^(models\/)?gemini-(2\.5|3([.-]|$)|4([.-]|$)|helium([.-]|$))/.test(id);
   return false;
 }
 
