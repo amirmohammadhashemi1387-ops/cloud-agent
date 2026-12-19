@@ -101,7 +101,6 @@ export default function Chat() {
   const caps = active && capability(active.model, active.providerId);
   const lastError = messages[messages.length - 1]?.error;
   useEffect(() => {
-    if (lastError instanceof ApiError && lastError.status === 422) setBrowserMode(false);
   }, [lastError]);
   const attach = (picked: File[]) => {
     if (chatBusy) return;
@@ -267,7 +266,7 @@ export default function Chat() {
               ))}
             </div>
           )}
-          {caps && <div className="hint mb-1 px-2" dir="ltr">{caps.label} {browserMode && " · Function calling required"}</div>}
+          {caps && <div className="hint mb-1 px-2" dir="ltr">{caps.label}</div>}
           <form
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); attach(Array.from(e.dataTransfer.files)); }}
