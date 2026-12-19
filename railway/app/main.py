@@ -262,7 +262,7 @@ def supports_reasoning_effort(base_url: str | None, model: str) -> bool:
         return model_id in {"openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b"}
     if host == "generativelanguage.googleapis.com":
         # Gemini 2.5, Gemini 3, and Gemini 4 have documented reasoning-effort mappings.
-        return bool(re.match(r"^gemini-(?:2\\.5|3(?:[.-]|$)|4(?:[.-]|$)|helium(?:$|[.-]))", model_id))
+        return bool(re.match(r"^gemini-(?:2\.5|3(?:[.-]|$)|4(?:[.-]|$)|helium(?:$|[.-]))", model_id))
     return False
 
 
